@@ -1,0 +1,150 @@
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -185,7 +185,11 @@
+ #endif
+ 
+ #if BUILDFLAG(ENABLE_CEF)
++#include "base/strings/utf_string_conversions.h"
++#include "cef/libcef/browser/chrome/browser_delegate.h"
+ #include "cef/libcef/browser/chrome/browser_util.h"
++#include "chrome/browser/browser_process.h"
++#include "components/prefs/pref_change_registrar.h"
+ #endif
+ 
+ using base::UserMetricsAction;
+@@ -199,6 +203,97 @@
+ 
+ namespace {
+ 
++#if BUILDFLAG(ENABLE_CEF)
++// IPSurf: the route this browser takes, shown in the toolbar of every window.
++// The app that embeds the engine registers these Local State preferences and
++// writes them; a click goes back to it as a command
++// (CefCommandHandler::OnChromeCommand).
++constexpr char kRouteChipLabel[] = "ipsurf.route_chip.label";
++constexpr char kRouteChipHint[] = "ipsurf.route_chip.hint";
++constexpr char kRouteChipState[] = "ipsurf.route_chip.state";
++constexpr int kRouteChipCommand = 26501;  // In CEF's MENU_ID_USER range.
++
++class RouteChip : public ToolbarButton {
++  METADATA_HEADER(RouteChip, ToolbarButton)
++
++ public:
++  explicit RouteChip(BrowserWindowInterface* browser);
++  RouteChip(const RouteChip&) = delete;
++  RouteChip& operator=(const RouteChip&) = delete;
++  ~RouteChip() override;
++
++ protected:
++  // A solid chip with white text: the toolbar's highlight would paint the text
++  // in the color of its own fill.
++  std::optional<SkColor> GetHighlightTextColor() const override;
++  bool ShouldBlendHighlightColor() const override;
++
++ private:
++  void Pressed(const ui::Event& event);
++  void Refresh();
++
++  const raw_ptr<BrowserWindowInterface> browser_;
++  PrefChangeRegistrar registrar_;
++};
++
++RouteChip::RouteChip(BrowserWindowInterface* browser)
++    : ToolbarButton(base::BindRepeating(&RouteChip::Pressed,
++                                        base::Unretained(this))),
++      browser_(browser) {
++  PrefService* local_state = g_browser_process->local_state();
++  if (!local_state->FindPreference(kRouteChipLabel)) {
++    SetVisible(false);  // Not an app that shows a route.
++    return;
++  }
++  registrar_.Init(local_state);
++  for (const char* pref : {kRouteChipLabel, kRouteChipHint, kRouteChipState}) {
++    registrar_.Add(pref, base::BindRepeating(&RouteChip::Refresh,
++                                             base::Unretained(this)));
++  }
++  Refresh();
++}
++
++RouteChip::~RouteChip() = default;
++
++std::optional<SkColor> RouteChip::GetHighlightTextColor() const {
++  return SK_ColorWHITE;
++}
++
++bool RouteChip::ShouldBlendHighlightColor() const {
++  return false;
++}
++
++void RouteChip::Pressed(const ui::Event& event) {
++  if (cef::BrowserDelegate* delegate = browser_->cef_delegate()) {
++    delegate->HandleCommand(kRouteChipCommand,
++                            ui::DispositionFromEventFlags(event.flags()));
++  }
++}
++
++void RouteChip::Refresh() {
++  const PrefService* local = g_browser_process->local_state();
++  const std::u16string label =
++      base::UTF8ToUTF16(local->GetString(kRouteChipLabel));
++  SetVisible(!label.empty());
++  if (label.empty()) {
++    return;
++  }
++  // 1: the exit is confirmed. 3: pages are closed. Anything else: checking.
++  const int state = local->GetInteger(kRouteChipState);
++  const SkColor color = state == 1   ? SkColorSetRGB(0x13, 0x86, 0x3A)
++                        : state == 3 ? SkColorSetRGB(0xC5, 0x22, 0x1F)
++                                     : SkColorSetRGB(0xB0, 0x69, 0x00);
++  SetHighlight(label, color);
++  const std::u16string hint =
++      base::UTF8ToUTF16(local->GetString(kRouteChipHint));
++  SetTooltipText(hint);
++  GetViewAccessibility().SetName(hint.empty() ? label : hint);
++}
++
++BEGIN_METADATA(RouteChip)
++END_METADATA
++#endif  // BUILDFLAG(ENABLE_CEF)
++
+ // Gets the display mode for a given browser.
+ ToolbarView::DisplayMode GetDisplayMode(BrowserWindowInterface* browser) {
+   // Checked in this order because even tabbed PWAs use the CUSTOM_TAB
+@@ -419,6 +514,26 @@
+                                    views::MinimumFlexSizeRule::kScaleToZero,
+                                    views::MaximumFlexSizeRule::kUnbounded));
+     }
++#if BUILDFLAG(ENABLE_CEF)
++    // IPSurf: a popup, such as a sign-in window, shows the route too. The chip
++    // takes its width first and elides only in a very narrow window; the
++    // address keeps at least its minimum.
++    auto* chip = AddChildView(std::make_unique<RouteChip>(browser_));
++    chip->SetProperty(views::kMarginsKey, gfx::Insets::VH(0, 4));
++    chip->SetProperty(
++        views::kFlexBehaviorKey,
++        views::FlexSpecification(views::LayoutOrientation::kHorizontal,
++                                 views::MinimumFlexSizeRule::kScaleToMinimum,
++                                 views::MaximumFlexSizeRule::kPreferred));
++    if (location_bar_view_) {
++      location_bar_view_->SetProperty(
++          views::kFlexBehaviorKey,
++          views::FlexSpecification(views::LayoutOrientation::kHorizontal,
++                                   views::MinimumFlexSizeRule::kScaleToMinimum,
++                                   views::MaximumFlexSizeRule::kUnbounded)
++              .WithOrder(2));
++    }
++#endif
+     initialized_ = true;
+     return;
+   }
+@@ -633,6 +748,10 @@
+     avatar_->SetVisible(show_avatar_toolbar_button && BUTTON_VISIBLE(kAvatar));
+   }
+ 
++#if BUILDFLAG(ENABLE_CEF)
++  AddChildView(std::make_unique<RouteChip>(browser_));
++#endif
++
+   // Only manage the overflow button when there are at least some views
+   // controls. If there aren't any, the WebUIToolbarWebView will handle all
+   // layout and overflow itself, in Javascript.

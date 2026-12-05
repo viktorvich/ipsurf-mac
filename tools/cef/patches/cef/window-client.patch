@@ -1,0 +1,45 @@
+--- a/libcef/browser/chrome/chrome_browser_delegate.cc
++++ b/libcef/browser/chrome/chrome_browser_delegate.cc
+@@ -334,6 +334,24 @@ bool ChromeBrowserDelegate::IsAppMenuItemEnabled(int command_id) {
+   return true;
+ }
+ 
++namespace {
++
++// IPSurf: a window Chromium opens by itself (restored, new, a page's popup) carries
++// no client in its create params. It answers to the app's default client, as its
++// tabs do.
++CefRefPtr<CefClient> ClientOrDefault(CefRefPtr<CefClient> client) {
++  if (!client) {
++    if (auto app = CefAppManager::Get()->GetApplication()) {
++      if (auto bph = app->GetBrowserProcessHandler()) {
++        client = bph->GetDefaultClient();
++      }
++    }
++  }
++  return client;
++}
++
++}  // namespace
++
+ bool ChromeBrowserDelegate::IsPageActionIconVisible(
+     PageActionIconType icon_type) {
+   // Verify that our enum matches Chromium's values.
+@@ -342,7 +360,7 @@ bool ChromeBrowserDelegate::IsPageActionIconVisible(
+                 "Enum values in cef_chrome_page_action_icon_type_t must match "
+                 "PageActionIconType");
+ 
+-  if (auto client = create_params_.client) {
++  if (auto client = ClientOrDefault(create_params_.client)) {
+     if (auto handler = client->GetCommandHandler()) {
+       return handler->IsChromePageActionIconVisible(
+           static_cast<cef_chrome_page_action_icon_type_t>(icon_type));
+@@ -359,7 +377,7 @@ bool ChromeBrowserDelegate::IsToolbarButtonVisible(
+                 "Enum values in cef_chrome_toolbar_button_type_t must match "
+                 "ToolbarButtonType");
+ 
+-  if (auto client = create_params_.client) {
++  if (auto client = ClientOrDefault(create_params_.client)) {
+     if (auto handler = client->GetCommandHandler()) {
+       return handler->IsChromeToolbarButtonVisible(
+           static_cast<cef_chrome_toolbar_button_type_t>(button_type));

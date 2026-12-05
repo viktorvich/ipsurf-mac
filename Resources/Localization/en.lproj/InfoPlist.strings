@@ -1,0 +1,5 @@
+"NSSystemExtensionUsageDescription" = "IPSurf's network filter keeps its browser from reaching the internet around your server.";
+"NSCameraUsageDescription" = "A website you opened asks to use the camera.";
+"NSMicrophoneUsageDescription" = "A website you opened asks to use the microphone.";
+"NSLocalNetworkUsageDescription" = "IPSurf installs its server part on a server in your local network.";
+"NSBluetoothAlwaysUsageDescription" = "A website you opened asks to use Bluetooth, for example to sign in with a passkey on your phone.";

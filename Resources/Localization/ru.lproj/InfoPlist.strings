@@ -1,0 +1,5 @@
+"NSSystemExtensionUsageDescription" = "Сетевой фильтр IPSurf не даёт его браузеру выходить в интернет мимо вашего сервера.";
+"NSCameraUsageDescription" = "Открытый вами сайт просит камеру.";
+"NSMicrophoneUsageDescription" = "Открытый вами сайт просит микрофон.";
+"NSLocalNetworkUsageDescription" = "IPSurf устанавливает серверную часть на сервер в вашей локальной сети.";
+"NSBluetoothAlwaysUsageDescription" = "Открытый вами сайт просит Bluetooth, например для входа по ключу доступа с телефона.";

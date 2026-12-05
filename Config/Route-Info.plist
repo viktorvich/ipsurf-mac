@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>IPSurf Route</string>
+	<key>CFBundlePackageType</key>
+	<string>XPC!</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- The network filter's XPC name, from the same setting as the filter's NEMachServiceName:
+	     it changes with every filter build (Sources/Shared/Identifiers.swift says why). -->
+	<key>IPSurfFilterService</key>
+	<string>$(DEVELOPMENT_TEAM).app.ipsurf.mac.filter.$(IPSURF_FILTER_BUILD)</string>
+	<key>IPSurfTeam</key>
+	<string>$(DEVELOPMENT_TEAM)</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>IPSurf installs its server part on a server in your local network.</string>
+	<key>XPCService</key>
+	<dict>
+		<!-- Without this the service gets a security session of its own, where the user's login
+		     Keychain stays locked and unlocking cannot ask: saving a server fails (-25308). -->
+		<key>JoinExistingSession</key>
+		<true/>
+		<key>ServiceType</key>
+		<string>Application</string>
+	</dict>
+</dict>
+</plist>

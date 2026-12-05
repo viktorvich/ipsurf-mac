@@ -1,0 +1,22 @@
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -12,6 +12,7 @@
+ #include "base/memory/ptr_util.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/no_destructor.h"
++#include "cef/libcef/browser/chrome/browser_delegate.h"
+ #include "cef/libcef/features/features.h"
+ #include "chrome/browser/actor/ui/actor_border_view_controller.h"
+ #include "chrome/browser/actor/ui/actor_ui_window_controller.h"
+@@ -252,8 +253,10 @@
+ bool BrowserWindowFeatures::IsNormalBrowser(
+     const BrowserWindowInterface* browser) {
+   // CEF normal browsers have TYPE_POPUP.
++  // IPSurf: only the Views-hosted ones. A page's own window.open popup must get
++  // Chrome's popup window (its address shown, no tab strip), not a full browser.
+   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_POPUP &&
+-      browser->cef_delegate()) {
++      browser->cef_delegate() && browser->cef_delegate()->IsViewsHosted()) {
+     return true;
+   }
+   return browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;

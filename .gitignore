@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+/build/
+/Vendor/
+/IPSurf.xcodeproj/
+/Config/Local.xcconfig
+*.provisionprofile
+*.p12
+*.p8

@@ -1,0 +1,16 @@
+--- a/libcef/browser/browser_info_manager.cc
++++ b/libcef/browser/browser_info_manager.cc
+@@ -151,8 +151,12 @@
+ 
+   // With Chrome style, we want to use default popup Browser creation
+   // for document picture-in-picture.
++  // IPSurf: and for every window a page of a Chrome window opens (links to a
++  // new tab, window.open, sign-in popups), so Chrome opens a tab or its own
++  // popup window as the page asked. CEF would open a full window for each.
+   pending_popup->use_default_browser_creation =
+-      disposition == WindowOpenDisposition::kNewPictureInPicture;
++      disposition == WindowOpenDisposition::kNewPictureInPicture ||
++      (!browser->IsAlloyStyle() && !browser->HasView());
+ 
+   if (client.get()) {
+     CefRefPtr<CefLifeSpanHandler> handler = client->GetLifeSpanHandler();

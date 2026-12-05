@@ -1,0 +1,472 @@
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -4,7 +4,7 @@
+           @click="${this.onLinkClick_}" selected-attribute="selected">
+         <a role="menuitem"
+             id="people" href="/people"
+-            ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.people)}"
++            hidden
+             class="cr-nav-menu-item">
+ <if expr="not _google_chrome">
+           <cr-icon icon="settings:person"></cr-icon>
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -340,8 +340,9 @@
+ 
+ // Returns the "effective" route when at chrome://settings/.
+ export function getTopLevelRoute(): Route {
++  // IPSurf: there is no Google account here, so settings open on privacy.
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return routes.PEOPLE;
++    return routes.PRIVACY;
+   }
+ 
+   let guestTopLevelRoute = routes.SEARCH;
+--- a/chrome/browser/resources/settings/people_page/people_page.html.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.html.ts
+@@ -10,7 +10,9 @@
+ 
+ export function getHtml(this: SettingsPeoplePageElement) {
+   return html`<!--_html_template_start_-->
+-<settings-section page-title="$i18n{peoplePageTitle}">
++<!-- IPSurf: only importing from another browser: a profile here is a server, and
++     there is no Google account. -->
++<settings-section page-title="$i18n{importTitle}">
+       <div>
+ 
+ <if expr="not is_chromeos">
+@@ -28,7 +30,7 @@
+         ` : ''}
+ 
+         ${this.shouldLinkToProfileRow_() ? html`
+-          <div id="profile-row" class="cr-row first two-line"
++          <div id="profile-row" class="cr-row first two-line" hidden
+               ?actionable="${this.isProfileActionable_}"
+               @click="${this.onProfileClick_}">
+             ${this.syncStatus ? html`
+@@ -102,7 +104,7 @@
+             label="$i18n{googleServicesPageTitle}"
+             @click="${this.onGoogleServicesClick_}"
+             role-description="$i18n{subpageArrowRoleDescription}"
+-            ?hidden="${!this.shouldHideSyncSetupLinkRow_()}">
++            hidden>
+         </cr-link-row>
+ 
+ <if expr="not is_chromeos">
+@@ -119,7 +121,7 @@
+           </cr-link-row>
+         ` : ''}
+ 
+-        <cr-link-row id="importDataDialogTrigger"
++        <cr-link-row id="importDataDialogTrigger" class="first"
+             label="$i18n{importTitle}"
+             @click="${this.onImportDataClick_}">
+         </cr-link-row>
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
+@@ -276,7 +276,10 @@
+     }
+   }
+ 
+-  override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
++  override currentRouteChanged(route: Route, oldRoute?: Route) {
++    // IPSurf: settings open on privacy (route.ts): chrome://settings is that
++    // page, with everything the privacy page shows.
++    const newRoute = route === routes.BASIC ? routes.PRIVACY : route;
+     super.currentRouteChanged(newRoute, oldRoute);
+ 
+     if (newRoute === routes.PRIVACY) {
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -89,8 +89,9 @@
+     </div>
+   ` : ''}
+ </if>
++  <!-- IPSurf: the engine's help pages are about Google's browser. -->
+   <cr-link-row class="hr" id="help" @click="${this.onHelpClick_}"
+-      label="$i18n{aboutGetHelpUsingChrome}" external></cr-link-row>
++      label="$i18n{aboutGetHelpUsingChrome}" external hidden></cr-link-row>
+ <if expr="_google_chrome">
+   <cr-link-row class="hr" id="reportIssue" @click="${this.onReportIssueClick_}"
+       ?hidden="${!this.feedbackAllowedPref_?.value}"
+--- a/chrome/browser/resources/settings/page_visibility.ts
++++ b/chrome/browser/resources/settings/page_visibility.ts
+@@ -44,7 +44,20 @@
+ 
+ function createPageVisibility(): PageVisibility|undefined {
+   if (!loadTimeData.getBoolean('isGuest')) {
+-    return undefined;
++    // IPSurf: no Safety Check, which recommends Google's services, no themes
++    // (they come from Google's web store) and no side panel position (it names
++    // Google's search).
++    return {
++      safetyHub: false,
++      appearance: {
++        bookmarksBar: true,
++        homeButton: true,
++        hoverCard: true,
++        pageZoom: true,
++        setTheme: false,
++        sidePanel: false,
++      },
++    };
+   }
+ 
+   // <if expr="not is_chromeos">
+--- a/chrome/browser/resources/settings/system_page/system_page.html.ts
++++ b/chrome/browser/resources/settings/system_page/system_page.html.ts
+@@ -57,7 +57,8 @@
+   ` : ''}
+ </if>
+ 
+-  <div id="proxy" class="cr-row" @click="${this.onProxyClick_}"
++  <!-- IPSurf: the browser's way out is its server, not this Mac's proxy. -->
++  <div id="proxy" class="cr-row" hidden @click="${this.onProxyClick_}"
+       ?actionable="${this.isProxyDefault_}">
+     <div id="proxy-single-source-container"
+         ?hidden="${this.isProxyEnforcedByMultipleSources_}">
+--- a/chrome/browser/resources/settings/privacy_page/security/security_page.html
++++ b/chrome/browser/resources/settings/privacy_page/security/security_page.html
+@@ -6,7 +6,8 @@
+   <settings-subpage page-title="$i18n{securityPageTitle}"
+       learn-more-url="$i18n{safeBrowsingHelpCenterURL}"
+       route-path="${this.routePath}">
+-    <div id="safeBrowsingSection">
++    <!-- IPSurf: Safe Browsing is Google's service, and this browser has no part in it. -->
++    <div id="safeBrowsingSection" hidden>
+       <h2 class="cr-title-text">$i18n{safeBrowsingSectionLabel}</h2>
+       <settings-radio-group id="safeBrowsingRadioGroup" no-set-pref
+           pref-key="generated.safe_browsing"
+@@ -162,11 +163,14 @@
+     <div class="cr-row first">
+       <h2 class="cr-title-text">$i18n{advancedPageTitle}</h2>
+     </div>
++    <!-- IPSurf: checking passwords against breaches is Google's service. -->
++    <div hidden>
+     <settings-toggle-button id="passwordsLeakToggle"
+         label="$i18n{passwordsLeakDetectionLabel}"
+         pref-key="generated.password_leak_detection"
+         sub-label="${this.getPasswordsLeakToggleSubLabel_()}">
+     </settings-toggle-button>
++    </div>
+     ${!this.enableHttpsFirstModeNewSettings_ ? html`
+       <settings-toggle-button id="httpsOnlyModeToggle"
+           pref-key="generated.https_first_mode_enabled"
+@@ -175,12 +179,12 @@
+           .numericCheckedValue="${HttpsFirstModeSetting.ENABLED_FULL}">
+       </settings-toggle-button>
+       ${this.showSecureDnsSetting_ ? html`
+-        <settings-secure-dns id="secureDnsSettingOld">
++        <settings-secure-dns id="secureDnsSettingOld" hidden>
+         </settings-secure-dns>
+       ` : ''}
+     ` : ''}
+     ${this.enableHttpsFirstModeNewSettings_ && this.showSecureDnsSetting_ ? html`
+-      <settings-secure-dns class="hr" id="secureDnsSettingNew">
++      <settings-secure-dns class="hr" id="secureDnsSettingNew" hidden>
+       </settings-secure-dns>
+     ` : ''}
+ <if expr="is_chromeos">
+@@ -213,12 +217,15 @@
+         @click="${this.onManageCertificatesClick_}" external>
+     </cr-link-row>
+ 
++    <!-- IPSurf: Google's account program. -->
++    <div hidden>
+     <cr-link-row id="advancedProtectionProgramLink" class="hr"
+         label="$i18n{advancedProtectionProgramTitle}"
+         sub-label="$i18n{advancedProtectionProgramDesc}"
+         @click="${this.onAdvancedProtectionProgramLinkClick_}"
+         external>
+     </cr-link-row>
++    </div>
+     ${this.showDisableSafebrowsingDialog_ ? html`
+       <settings-simple-confirmation-dialog
+           title-text="$i18n{safeBrowsingDisableDialog}"
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page.html
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page.html
+@@ -32,9 +32,9 @@
+         @click="${this.onCookiesClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}">
+     </cr-link-row>
++    <!-- IPSurf: no description: it is about Google's Safe Browsing. -->
+     <cr-link-row id="securityLinkRow" start-icon="privacy:lock"
+         class="hr" label="$i18n{securityPageTitle}"
+-        sub-label="$i18n{securityPageDescription}"
+         @click="${this.onSecurityPageClick_}"
+         role-description="$i18n{subpageArrowRoleDescription}"></cr-link-row>
+     <cr-link-row id="siteSettingsLinkRow" start-icon="privacy:page-info"
+--- a/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
++++ b/chrome/browser/resources/settings/a11y_page/a11y_page.html.ts
+@@ -24,6 +24,8 @@
+         ${this.enableLiveCaption_ ? html`
+           <settings-live-caption></settings-live-caption>
+         ` : ''}
++        <!-- IPSurf: its text is about Live Caption; macOS has its own caption settings. -->
++        <div hidden>
+         <cr-link-row id="captions"
+             class="hr"
+             label="$i18n{captionsPreferencesTitle}"
+@@ -32,6 +34,7 @@
+             button-aria-description="$i18n{opensInNewTab}"
+             external>
+         </cr-link-row>
++        </div>
+ </if>
+ 
+ <if expr="is_linux">
+@@ -132,7 +135,8 @@
+             sub-label="$i18n{toastAlertLevelDescription}">
+         </settings-toggle-button>
+ </if>
+-        <cr-link-row class="hr" label="$i18n{moreFeaturesLink}"
++        <!-- IPSurf: no web store. -->
++        <cr-link-row class="hr" label="$i18n{moreFeaturesLink}" hidden
+             @click="${this.onMoreFeaturesLinkClick_}"
+             sub-label="$i18n{a11yWebStore}"
+             button-aria-description="$i18n{opensInNewTab}"
+--- a/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page_index.html.ts
+@@ -17,8 +17,8 @@
+   <settings-spell-check-page slot="view" id="spellCheck">
+   </settings-spell-check-page>
+ 
+-  <settings-translate-page slot="view" id="translate">
+-  </settings-translate-page>
++  <!-- IPSurf: no Google Translate. -->
++  <div slot="view" id="translate"></div>
+ 
+ <if expr="not is_macosx">
+   <settings-edit-dictionary-page slot="view" id="editDictionary"
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
+@@ -220,10 +220,13 @@
+         ?hidden="${this.showOrganizerPanelEnabled_}">
+     </settings-toggle-button>
+ 
++    <!-- IPSurf: there are no other devices to sync tab groups from. -->
++    <div hidden>
+     <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+         pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}"
+         ?hidden="${this.showOrganizerPanelEnabled_}">
+     </settings-toggle-button>
++    </div>
+ 
+     ${this.showCtrlTabMru_ ? html`
+       <settings-toggle-button class="hr" id="ctrlTabMru"
+@@ -231,8 +234,9 @@
+       </settings-toggle-button>
+     ` : ''}
+ 
+-    <div class="cr-row">$i18n{sidePanelPosition}</div>
+-    <div class="list-frame indented-rows">
++    <!-- IPSurf: no side panel position: it names Google's search. -->
++    <div class="cr-row" hidden>$i18n{sidePanelPosition}</div>
++    <div class="list-frame indented-rows" hidden>
+       ${this.configurableSidePanels_.map(item => html`
+         <div class="cr-row continuation">
+           <div class="flex cr-padded-text" aria-hidden="true">
+@@ -333,9 +337,12 @@
+     <settings-toggle-button class="hr" pref-key="webkit.webprefs.tabs_to_links"
+         label="$i18n{tabsToLinks}">
+     </settings-toggle-button>
++    <!-- IPSurf: the app quits at once and brings its windows back. -->
++    <div hidden>
+     <settings-toggle-button class="hr" pref-key="browser.confirm_to_quit"
+         label="$i18n{warnBeforeQuitting}">
+     </settings-toggle-button>
++    </div>
+ </if>
+   </div>
+   <settings-toggle-button class="hr" id="splitViewDragAndDrop"
+--- a/chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/payments/payments_page.html.ts
+@@ -69,6 +69,8 @@
+ ` : ''}
+ 
+ <!-- Toggle to enable/disable showing card benefits/rewards in autofill. -->
++<!-- IPSurf: card rewards come from Google Pay. -->
++<div hidden>
+ <settings-toggle-button id="cardBenefitsToggle"
+     no-extension-indicator label="$i18n{cardBenefitsLabel}"
+     sub-label-with-link="$i18n{cardBenefitsToggleSublabel}"
+@@ -76,6 +78,7 @@
+     ?disabled="${!this.creditCardEnabledSyntheticPref_?.value}"
+     pref-key="autofill.payment_card_benefits">
+ </settings-toggle-button>
++</div>
+ 
+ <!-- Toggle to enable/disable Buy Now, Pay Later (BNPL) in autofill. -->
+ ${this.shouldShowPayOverTimeSettings_ ? html`
+@@ -100,10 +103,13 @@
+         this.onCanMakePaymentSettingsBooleanControlChange_}">
+ </settings-toggle-button>
+ 
++<!-- IPSurf: no Google Wallet. -->
++<div hidden>
+ <div id="manageLink" class="cr-row">
+   <!-- This span lays out the link correctly, relative to the text. -->
+   <div class="cr-padded-text">$i18nRaw{manageCreditCardsLabel}</div>
+ </div>
++</div>
+ 
+ </div>
+ <div class="card">
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.html.ts
+@@ -32,25 +32,35 @@
+       .categoryId="${this.hierarchy_.contactInfo.id}"
+       .chips="${this.getVisibleChips_(this.hierarchy_.contactInfo.chips)}">
+   </category-reference-card>
++  <!-- IPSurf: documents, travel and shopping are filled by Google's AI. -->
++  <div hidden>
+   <category-reference-card id="identityManagerButton"
+       card-title="$i18n{identityDocsCardTitle}"
+       .categoryId="${this.hierarchy_.identityDocs.id}"
+       .chips="${this.getVisibleChips_(this.hierarchy_.identityDocs.chips)}">
+   </category-reference-card>
++  </div>
++  <!-- IPSurf: documents, travel and shopping are filled by Google's AI. -->
++  <div hidden>
+   <category-reference-card id="travelManagerButton"
+       card-title="$i18n{travelCardTitle}"
+       .categoryId="${this.hierarchy_.travel.id}"
+       .chips="${this.getVisibleChips_(this.hierarchy_.travel.chips)}">
+   </category-reference-card>
++  </div>
+   ${this.isShoppingEnabled_ ? html`
++    <!-- IPSurf: documents, travel and shopping are filled by Google's AI. -->
++    <div hidden>
+     <category-reference-card id="shoppingManagerButton"
+         card-title="$i18n{shoppingCardTitle}"
+         .categoryId="${this.hierarchy_.shopping.id}"
+         .chips="${this.getVisibleChips_(this.hierarchy_.shopping.chips)}">
+     </category-reference-card>
++    </div>
+   ` : ''}
+   ${this.showSuggestionsFromGeminiSettings_ ? html`
+-    <div id="suggestionsFromGeminiCard">
++    <!-- IPSurf: no Gemini. -->
++    <div hidden><div id="suggestionsFromGeminiCard">
+       <cr-link-row id="suggestionsFromGeminiLinkRow"
+           label="$i18n{autofillPersonalContextSettingsTitle}"
+           @click="${this.onSuggestionsFromGeminiClick_}">
+@@ -60,14 +70,19 @@
+         <cr-icon icon="${this.spark_}" aria-hidden="true"></cr-icon>
+         $i18n{autofillPersonalContextSettingsSummary}
+       </div>
+-    </div>
++    </div></div>
+   ` : ''}
+ </div>
+ 
++<!-- IPSurf: enhanced autofill is Google's AI. -->
++<div hidden>
+ <settings-section page-title="$i18n{yourSavedInfoAutofillSettingsLabel}">
+   <collapsible-autofill-settings-card></collapsible-autofill-settings-card>
+ </settings-section>
++</div>
+ 
++<!-- IPSurf: no related Google services; the password manager is above. -->
++<div hidden>
+ <settings-section page-title="$i18n{yourSavedInfoRelatedServicesTitle}">
+   <div route-path="default">
+     <cr-link-row id="passwordManagerButton" label="$i18n{localPasswordManager}"
+@@ -84,5 +99,6 @@
+     </cr-link-row>
+   </div>
+ </settings-section>
++</div>
+ <!--_html_template_end_-->`;
+ }
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.ts
+@@ -208,7 +208,8 @@
+             id: YourSavedInfoDataChip.LOYALTY_CARDS,
+             label: this.i18n('loyaltyCardsTitle'),
+             icon: 'settings20:loyalty-programs',
+-            isVisibleWhenNoEntitiesOfTypeExists: () => true,
++            // IPSurf: loyalty cards live in Google Wallet.
++            isVisibleWhenNoEntitiesOfTypeExists: () => false,
+           },
+         ],
+       },
+--- a/chrome/browser/resources/settings/settings_page/settings_subpage.html.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_subpage.html.ts
+@@ -25,12 +25,15 @@
+   <h1 class="cr-title-text">${this.pageTitle}</h1>
+   <slot name="subpage-title-extra"></slot>
+   ${this.learnMoreUrl ? html`
++    <!-- IPSurf: help would be Google's help center for another browser. -->
++    <div hidden>
+     <cr-icon-button iron-icon="cr:help" suppress-rtl-flip
+         id="infoButton"
+         aria-label="${this.getLearnMoreAriaLabel_()}"
+         aria-description="$i18n{opensInNewTab}"
+         @click="${this.onHelpClick_}">
+     </cr-icon-button>
++    </div>
+   ` : ''}
+   ${this.searchLabel ? html`
+     <cr-search-field label="${this.searchLabel}"
+--- a/chrome/browser/resources/settings/languages_page/languages_page.html.ts
++++ b/chrome/browser/resources/settings/languages_page/languages_page.html.ts
+@@ -30,9 +30,7 @@
+           <div title="${item.language.nativeDisplayName}" role="none">
+             ${this.formatIndex_(index)}. ${item.language.displayName}
+           </div>
+-          <div class="target-info secondary">
+-            $i18n{translateTargetLabel}
+-          </div>
++          <!-- IPSurf: pages are not translated. -->
+ <if expr="is_win">
+           <div class="explain-selected"
+               ?hidden="${!this.isProspectiveUiLanguage_(
+--- a/chrome/browser/resources/password_manager/settings_section.html
++++ b/chrome/browser/resources/password_manager/settings_section.html
+@@ -124,10 +124,13 @@
+   </template>
+   <template is="dom-if" if="[[canAddShortcut_]]"
+       on-dom-change="onShortcutBannerDomChanged_" restamp>
++    <!-- IPSurf: a shortcut would be a second app in the Dock. -->
++    <div hidden>
+     <cr-link-row id="addShortcutBanner" class="cr-row settings-cr-link-row"
+         on-click="onAddShortcutClick_" label="$i18n{addShortcut}"
+         sub-label="$i18n{addShortcutDescription}" role-description="button">
+     </cr-link-row>
++    </div>
+   </template>
+   <template is="dom-if" if="[[isConnectedToCloudAuthenticator_]]" restamp>
+     <cr-link-row id="disconnectCloudAuthenticatorRow"
+--- a/chrome/browser/resources/password_manager/toolbar.html
++++ b/chrome/browser/resources/password_manager/toolbar.html
+@@ -28,7 +28,10 @@
+         srcset="chrome://password-manager/images/password_manager_logo.svg"
+         role="presentation">
+   </picture>
++  <!-- IPSurf: help would be Google's help center for another browser. -->
++  <div hidden>
+   <cr-icon-button id="helpButton" iron-icon="cr:help"
+       title="$i18n{help}" on-click="onHelpClick_" suppress-rtl-flip>
+   </cr-icon-button>
++  </div>
+ </cr-toolbar>
+--- a/chrome/browser/resources/side_panel/customize_chrome/appearance.html.ts
++++ b/chrome/browser/resources/side_panel/customize_chrome/appearance.html.ts
+@@ -30,6 +30,8 @@
+     label="$i18n{yourSearchedImage}" label-description="$i18n{currentTheme}">
+ </customize-chrome-hover-button>
+ ${this.showManagedButton_ ? html`
++  <!-- IPSurf: the new tab page is IPSurf's own. -->
++  <div hidden>
+   <customize-chrome-hover-button id="thirdPartyManageLinkButton"
+       aria-button-label="${
+           this.i18n('newTabPageManagedByA11yLabel', this.managedByName_)}"
+@@ -37,6 +39,7 @@
+       @click="${this.onNewTabPageManageByButtonClick_}"
+       label="${this.managedByName_}" label-description="${this.managedByDesc_}">
+   </customize-chrome-hover-button>
++  </div>
+ ` : ''}
+ <div id="editButtonsContainer" ?hidden="${!this.showEditTheme_}">
+   <cr-button id="editThemeButton" @click="${this.onEditThemeClick_}"

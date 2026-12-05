@@ -1,0 +1,13 @@
+// IPSurf's mark, the four-pointed star of the app's icon, where the engine draws its own logo
+// (tools/cef/build.sh copies branding/ over Chromium's tree).
+
+CANVAS_DIMENSIONS, 24,
+MOVE_TO, 12, 2,
+LINE_TO, 14.2f, 9.8f,
+LINE_TO, 22, 12,
+LINE_TO, 14.2f, 14.2f,
+LINE_TO, 12, 22,
+LINE_TO, 9.8f, 14.2f,
+LINE_TO, 2, 12,
+LINE_TO, 9.8f, 9.8f,
+CLOSE

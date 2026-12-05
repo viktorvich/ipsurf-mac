@@ -1,0 +1,52 @@
+--- a/chrome/browser/history/history_utils.cc
++++ b/chrome/browser/history/history_utils.cc
+@@ -32,6 +32,10 @@ bool CanAddURLToHistory(const GURL& url) {
+       url.SchemeIs(dom_distiller::kDomDistillerScheme))
+     return false;
+ 
++  // IPSurf: the app's own pages (the start page, the leak test) are no site visited.
++  if (url.SchemeIs("ipsurf"))
++    return false;
++
+ #if !BUILDFLAG(IS_ANDROID)
+   // Isolated Web Apps are isolated applications and must not be registered in
+   // browsing history.
+--- a/chrome/browser/history/top_sites_factory.cc
++++ b/chrome/browser/history/top_sites_factory.cc
+@@ -86,7 +86,8 @@ bool ShouldUsePrepopulatedPages(Profile* profile) {
+   }
+   return false;
+ #else
+-  return true;
++  // IPSurf: no ready-made tile of the extensions store; extensions are off.
++  return false;
+ #endif  // BUILDFLAG(IS_ANDROID)
+ }
+ #endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+--- a/chrome/browser/search/search.cc
++++ b/chrome/browser/search/search.cc
+@@ -195,9 +195,9 @@ struct NewTabURLDetails {
+       }
+     }
+ #else
+-    const GURL local_url(default_is_google
+-                             ? chrome::ChromeUINewTabPageURLAsGURL()
+-                             : GURL(chrome::kChromeUINewTabPageThirdPartyURL));
++    // IPSurf: the new tab page is the app's own start page (the favourites of the
++    // profile and the sites opened lately); no search provider's page is loaded.
++    const GURL local_url("ipsurf://start/");
+     if (default_is_google) {
+       return NewTabURLDetails(local_url, NEW_TAB_URL_VALID);
+     }
+@@ -209,9 +209,8 @@ struct NewTabURLDetails {
+       return NewTabURLDetails(local_url, NEW_TAB_URL_BAD);
+     }
+ 
+-    GURL search_provider_url(template_url->new_tab_url_ref().ReplaceSearchTerms(
+-        TemplateURLRef::SearchTermsArgs(std::u16string()),
+-        UIThreadSearchTermsData()));
++    // IPSurf: see above; a provider's own new tab page is not used.
++    const GURL search_provider_url;
+ 
+     if (!search_provider_url.is_valid()) {
+       return NewTabURLDetails(local_url, NEW_TAB_URL_NOT_SET);

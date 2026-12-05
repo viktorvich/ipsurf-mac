@@ -1,0 +1,107 @@
+--- a/libcef/browser/chrome/chrome_browser_main_extra_parts_cef.h
++++ b/libcef/browser/chrome/chrome_browser_main_extra_parts_cef.h
+@@ -7,10 +7,12 @@
+ 
+ #include <memory>
+ 
++#include "base/memory/raw_ptr.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "build/build_config.h"
+ #include "cef/libcef/browser/request_context_impl.h"
+ #include "chrome/browser/chrome_browser_main_extra_parts.h"
++#include "components/prefs/pref_change_registrar.h"
+ 
+ #if BUILDFLAG(IS_LINUX)
+ #include "printing/printing_context_linux.h"
+@@ -51,8 +53,14 @@
+   void PostBrowserStart() override;
+   void PreMainMessageLoopRun() override;
+   void ToolkitInitialized() override;
++  void PostMainMessageLoopRun() override;
++
++  // IPSurf: restores the last session of the initial profile when asked.
++  void RestoreLastSession();
+ 
+   CefRefPtr<CefRequestContextImpl> global_request_context_;
++  raw_ptr<Profile> restore_profile_ = nullptr;
++  PrefChangeRegistrar restore_registrar_;
+ 
+   // Blocking task runners exposed via CefTaskRunner. For consistency with
+   // previous named thread behavior always execute all pending tasks before
+--- a/libcef/browser/chrome/chrome_browser_main_extra_parts_cef.cc
++++ b/libcef/browser/chrome/chrome_browser_main_extra_parts_cef.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "cef/libcef/browser/chrome/chrome_browser_main_extra_parts_cef.h"
+ 
++#include <utility>
++
+ #include "base/task/thread_pool.h"
+ #include "cef/libcef/browser/alloy/dialogs/alloy_constrained_window_views_client.h"
+ #include "cef/libcef/browser/chrome/chrome_context_menu_handler.h"
+@@ -12,9 +14,13 @@
+ #include "cef/libcef/browser/file_dialog_runner.h"
+ #include "cef/libcef/browser/permission_prompt.h"
+ #include "cef/libcef/common/app_manager.h"
++#include "chrome/browser/browser_process.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/sessions/session_restore.h"
+ #include "chrome/browser/ui/views/chrome_constrained_window_views_client.h"
++#include "chrome/browser/ui/startup/startup_tab.h"
+ #include "components/constrained_window/constrained_window_views.h"
++#include "components/prefs/pref_service.h"
+ 
+ #if BUILDFLAG(IS_LINUX)
+ #include "base/linux_util.h"
+@@ -25,6 +31,15 @@
+ #include "chrome/browser/win/app_icon.h"
+ #endif
+ 
++namespace {
++
++// IPSurf: Chrome's startup (which restores the last session) does not run under
++// the engine. The app asks for it by changing this preference, which it
++// registers itself, once its own settings are in place.
++constexpr char kRestoreRequest[] = "ipsurf.session.restore_request";
++
++}  // namespace
++
+ ChromeBrowserMainExtraPartsCef::ChromeBrowserMainExtraPartsCef() = default;
+ 
+ ChromeBrowserMainExtraPartsCef::~ChromeBrowserMainExtraPartsCef() {
+@@ -53,6 +68,35 @@
+   // Create the global RequestContext.
+   global_request_context_ =
+       CefRequestContextImpl::CreateGlobalRequestContext(settings);
++
++  // IPSurf: see kRestoreRequest.
++  PrefService* local_state = g_browser_process->local_state();
++  if (local_state->FindPreference(kRestoreRequest)) {
++    restore_profile_ = profile;
++    restore_registrar_.Init(local_state);
++    restore_registrar_.Add(
++        kRestoreRequest,
++        base::BindRepeating(&ChromeBrowserMainExtraPartsCef::RestoreLastSession,
++                            base::Unretained(this)));
++  }
++}
++
++void ChromeBrowserMainExtraPartsCef::RestoreLastSession() {
++  if (!restore_profile_) {
++    return;
++  }
++  // Once per run. A window with a new tab page appears if nothing was saved.
++  Profile* profile = std::exchange(restore_profile_, nullptr);
++  SessionRestore::RestoreSession(
++      profile, nullptr,
++      SessionRestore::RESTORE_BROWSER |
++          SessionRestore::ALWAYS_CREATE_TABBED_BROWSER,
++      StartupTabs());
++}
++
++void ChromeBrowserMainExtraPartsCef::PostMainMessageLoopRun() {
++  restore_profile_ = nullptr;
++  restore_registrar_.Reset();
+ }
+ 
+ void ChromeBrowserMainExtraPartsCef::PostBrowserStart() {

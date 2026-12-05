@@ -1,0 +1,17 @@
+--- a/components/search_engines/template_url_prepopulate_data.cc
++++ b/components/search_engines/template_url_prepopulate_data.cc
+@@ -358,8 +358,12 @@
+     PrefService& prefs,
+     const std::vector<raw_ptr<const PrepopulatedEngine>>&
+         regional_prepopulated_engines) {
+-  return FindPrepopulatedEngineInternal(prefs, regional_prepopulated_engines,
+-                                        google.id,
++  // IPSurf: a new profile searches with DuckDuckGo, as on iPhone; the person
++  // can choose another engine in the settings.
++  std::vector<raw_ptr<const PrepopulatedEngine>> preferred = {&duckduckgo};
++  preferred.insert(preferred.end(), regional_prepopulated_engines.begin(),
++                   regional_prepopulated_engines.end());
++  return FindPrepopulatedEngineInternal(prefs, preferred, duckduckgo.id,
+                                         /*use_first_as_fallback=*/true);
+ }
+ 

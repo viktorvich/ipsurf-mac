@@ -1,0 +1,77 @@
+--- a/chrome/browser/browser_process_platform_part_mac.mm
++++ b/chrome/browser/browser_process_platform_part_mac.mm
+@@ -7,6 +7,7 @@
+ #include "base/apple/foundation_util.h"
+ #include "base/time/time.h"
+ #import "chrome/browser/app_controller_mac.h"
++#include "cef/libcef/features/features.h"
+ #include "chrome/browser/apps/app_shim/app_shim_manager_mac.h"
+ #include "chrome/browser/apps/app_shim/web_app_shim_manager_delegate_mac.h"
+ #include "chrome/browser/apps/platform_apps/extension_app_shim_manager_delegate_mac.h"
+@@ -35,15 +36,24 @@
+   // |try_to_quit_application| set to true; keyboard menu invocations have it
+   // set to false.
+ 
++#if BUILDFLAG(ENABLE_CEF)
++  // IPSurf: the app keeps its own application delegate, so Chrome's, which
++  // runs its Quit, is not there. The app hears of the quit through its
++  // -terminate:, and the browsers close as in Chrome's Quit, marked as
++  // quitting, so their windows and tabs come back next time.
++  chrome_browser_application_mac::Terminate();
++  chrome::CloseAllBrowsersAndQuit();
++#else
+   if (!try_to_quit_application) {
+     // A keyboard menu invocation.
+     if ([AppController.sharedController confirmQuitIfNeeded] ==
+         ConfirmQuitResultAborted) {
+       chrome::OnClosingAllBrowsers(false);
+       return;
+     }
+   }
+ 
+   chrome_browser_application_mac::Terminate();
++#endif
+ }
+ 
+--- a/chrome/browser/app_controller_mac.mm
++++ b/chrome/browser/app_controller_mac.mm
+@@ -39,6 +39,7 @@
+ #include "base/threading/thread_restrictions.h"
+ #include "base/time/time.h"
+ #include "build/branding_buildflags.h"
++#include "cef/libcef/features/features.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/browser/apps/app_shim/app_shim_termination_manager.h"
+ #include "chrome/browser/apps/platform_apps/app_window_registry_util.h"
+@@ -795,12 +796,17 @@
+ + (AppController*)sharedController {
+   static AppController* sharedController = [] {
+     AppController* sharedController = [[AppController alloc] init];
++#if !BUILDFLAG(ENABLE_CEF)
++    // IPSurf: under the engine the app keeps its own delegate.
+     NSApp.delegate = sharedController;
++#endif
+     return sharedController;
+   }();
+ 
+   CHECK_NE(nil, sharedController);
++#if !BUILDFLAG(ENABLE_CEF)
+   CHECK_EQ(NSApp.delegate, sharedController);
++#endif
+   return sharedController;
+ }
+ 
+@@ -821,8 +827,13 @@
+     // possible to make sure we even keep the application alive if some other
+     // subsystem creates and destroys a ScopedKeepAlive before the application
+     // finishes launching.
++#if !BUILDFLAG(ENABLE_CEF)
++    // IPSurf: the engine owns the application's lifetime; a second keep-alive
++    // made here (whenever Chrome first asked for its delegate) would never be
++    // released and the process could not quit.
+     _keepAlive = std::make_unique<ScopedKeepAlive>(
+         KeepAliveOrigin::APP_CONTROLLER, KeepAliveRestartOption::DISABLED);
++#endif
+   }
+   return self;
+ }

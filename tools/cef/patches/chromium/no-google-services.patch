@@ -1,0 +1,138 @@
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -1667,7 +1667,9 @@
+   }
+ #endif
+ 
+-#if BUILDFLAG(ENABLE_RLZ) && !BUILDFLAG(IS_CHROMEOS)
++// IPSurf: Google's distribution tracking (RLZ) stays off; the library is built
++// in only because the DRM storage identifier needs it.
++#if BUILDFLAG(ENABLE_RLZ) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(ENABLE_CEF)
+   if (is_initial_profile) {
+     // Init the RLZ library. This just binds the dll and schedules a task on the
+     // file thread to be run sometime later. If this is the first run we record
+--- a/chrome/browser/google/google_brand_mac.mm
++++ b/chrome/browser/google/google_brand_mac.mm
+@@ -79,7 +79,11 @@
+     return true;
+   }
+ 
+-  static base::NoDestructor<std::string> s_brand_code(GetBrandInternal());
++  // IPSurf: no Google distribution code, not even one another Chrome left on
++  // this Mac.
++  constexpr bool kReadDistributionCode = false;
++  static base::NoDestructor<std::string> s_brand_code(
++      kReadDistributionCode ? GetBrandInternal() : std::string());
+   *brand = *s_brand_code;
+   return true;
+ }
+--- a/chrome/browser/ui/webui/help/version_updater_mac.mm
++++ b/chrome/browser/ui/webui/help/version_updater_mac.mm
+@@ -24,6 +24,7 @@
+ #include "base/task/task_traits.h"
+ #include "base/task/thread_pool.h"
+ #include "base/version.h"
++#include "chrome/browser/buildflags.h"
+ #include "chrome/browser/updater/updater.h"
+ #include "chrome/browser/upgrade_detector/upgrade_detector.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -120,11 +121,18 @@
+   // VersionUpdater implementation.
+   void CheckForUpdate(StatusCallback status_callback,
+                       PromoteCallback promote_callback) override {
+-    updater::EnsureUpdater(
+-        base::TaskPriority::USER_VISIBLE,
+-        base::BindOnce(promote_callback, PromotionState::PROMOTE_ENABLED),
+-        base::BindOnce(&updater::CheckForUpdate,
+-                       base::BindRepeating(&UpdateStatus, status_callback)));
++    // IPSurf: the app updates through its own channel. A build without
++    // Chromium's updater says nothing about updates instead of an error.
++    if constexpr (!BUILDFLAG(ENABLE_UPDATER)) {
++      status_callback.Run(Status::DISABLED, 0, false, false, std::string(), 0,
++                          std::u16string());
++    } else {
++      updater::EnsureUpdater(
++          base::TaskPriority::USER_VISIBLE,
++          base::BindOnce(promote_callback, PromotionState::PROMOTE_ENABLED),
++          base::BindOnce(&updater::CheckForUpdate,
++                         base::BindRepeating(&UpdateStatus, status_callback)));
++    }
+   }
+   void PromoteUpdater() override { updater::SetUpSystemUpdater(); }
+ };
+--- a/chrome/browser/profile_resetter/resettable_settings_snapshot.cc
++++ b/chrome/browser/profile_resetter/resettable_settings_snapshot.cc
+@@ -229,8 +229,12 @@ std::unique_ptr<reset_report::ChromeResetReport> SerializeSettingsReportToProto(
+ 
+ void SendSettingsFeedbackProto(const reset_report::ChromeResetReport& report,
+                                Profile* profile) {
+-  ResetReportUploaderFactory::GetForBrowserContext(profile)
+-      ->DispatchReport(report);
++  // IPSurf: the settings someone resets are not reported to Google.
++  constexpr bool kReportResetSettings = false;
++  if constexpr (kReportResetSettings) {
++    ResetReportUploaderFactory::GetForBrowserContext(profile)
++        ->DispatchReport(report);
++  }
+ }
+ 
+ base::ListValue GetReadableFeedbackForSnapshot(
+--- a/chrome/browser/resources/settings/reset_page/reset_profile_dialog.html.ts
++++ b/chrome/browser/resources/settings/reset_page/reset_profile_dialog.html.ts
+@@ -32,8 +32,9 @@ export function getHtml(this: SettingsResetProfileDialogElement) {
+       $i18n{resetDialogCommit}
+     </cr-button>
+   </div>
+-  <div slot="footer">
+-    <cr-checkbox id="sendSettings" checked>
++  <!-- IPSurf: nothing is reported to Google, so nothing is offered. -->
++  <div slot="footer" hidden>
++    <cr-checkbox id="sendSettings">
+       $i18nRaw{resetPageFeedback}
+     </cr-checkbox>
+   </div>
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -397,10 +397,8 @@
+   html_source->AddBoolean("isOSSettings", false);
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
+-  bool show_privacy_guide =
+-      base::FeatureList::IsEnabled(features::kPrivacyGuideForceAvailable) ||
+-      (!ShouldDisplayManagedUi(profile) && !profile->IsChild());
+-  html_source->AddBoolean("showPrivacyGuide", show_privacy_guide);
++  // IPSurf: no Privacy Guide: it walks through Google's services.
++  html_source->AddBoolean("showPrivacyGuide", false);
+ 
+   html_source->AddBoolean("enableHandTrackingContentSetting",
+ #if BUILDFLAG(ENABLE_VR)
+--- a/chrome/browser/ui/safety_hub/menu_notification_service.cc
++++ b/chrome/browser/ui/safety_hub/menu_notification_service.cc
+@@ -145,6 +145,11 @@
+ 
+ std::optional<MenuNotificationEntry>
+ SafetyHubMenuNotificationService::GetNotificationToShow() {
++  // IPSurf: no Safety Check, so no reminder of it in the menu either.
++  constexpr bool kSafetyReminders = false;
++  if constexpr (!kSafetyReminders) {
++    return std::nullopt;
++  }
+   std::optional<ResultMap> result_map = GetResultsFromAllModules();
+   if (!result_map.has_value()) {
+     return std::nullopt;
+--- a/components/live_caption/caption_util.cc
++++ b/components/live_caption/caption_util.cc
+@@ -125,11 +125,9 @@
+ }
+ 
+ bool IsLiveCaptionFeatureSupported() {
+-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
+-  return speech::IsOnDeviceSpeechRecognitionSupported();
+-#else
++  // IPSurf: no Live Caption or Live Translate: the speech model comes with
++  // Google's component updates, and translation sends captions to Google.
+   return false;
+-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
+ }
+ 
+ bool IsHeadlessCaptionFeatureSupported() {

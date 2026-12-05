@@ -1,0 +1,15 @@
+--- a/components/content_settings/core/browser/content_settings_policy_provider.cc
++++ b/components/content_settings/core/browser/content_settings_policy_provider.cc
+@@ -682,6 +682,12 @@ void PolicyProvider::UpdateManagedDefaultSetting(
+          prefs_->IsManagedPreference(entry.pref_name));
+   int setting = prefs_->GetInteger(entry.pref_name);
+   ContentSetting content_setting = IntToContentSetting(setting);
++  // IPSurf: websites never learn where the Mac is. Held here, as an administrator's
++  // policy would hold it, so that no setting, per-site choice or settings reset can
++  // give it back.
++  if (entry.content_type == ContentSettingsType::GEOLOCATION) {
++    content_setting = CONTENT_SETTING_BLOCK;
++  }
+ 
+   base::AutoLock lock(value_map_.GetLock());
+   SetDefaultValue(entry.content_type,

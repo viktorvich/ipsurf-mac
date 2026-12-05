@@ -1,0 +1,16 @@
+--- a/libcef/browser/chrome/chrome_content_browser_client_cef.cc
++++ b/libcef/browser/chrome/chrome_content_browser_client_cef.cc
+@@ -697,8 +697,11 @@
+     content::GuestPageHolder* guest,
+     content::LoginDelegate::LoginAuthRequiredCallback auth_required_callback) {
+   // |web_contents| is nullptr for CefURLRequests without an associated frame.
+-  if (!web_contents || base::CommandLine::ForCurrentProcess()->HasSwitch(
+-                           switches::kDisableChromeLoginPrompt)) {
++  // IPSurf: a proxy's password is the app's business (it is its own local
++  // gate); websites keep Chrome's prompt.
++  if (!web_contents || auth_info.is_proxy ||
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          switches::kDisableChromeLoginPrompt)) {
+     // Delegate auth callbacks to GetAuthCredentials.
+     return std::make_unique<net_service::LoginDelegate>(
+         auth_info, web_contents, request_id, url,

@@ -1,0 +1,11 @@
+// The one place IPSurf for Mac's versions are set.
+MARKETING_VERSION = 0.2.13
+CURRENT_PROJECT_VERSION = 36
+// The network filter changes less often than the app: macOS replaces it only when these change.
+// A replacement briefly interrupts the browser and, next to another network filter, breaks other
+// programs' open connections, so these move with the filter's code and only with it
+// (Tests/FilterVersionTests.swift records which code the build number stands for).
+IPSURF_FILTER_VERSION = 0.2.2
+IPSURF_FILTER_BUILD = 23
+// Your Developer Team for builds from Xcode: DEVELOPMENT_TEAM = … in Config/Local.xcconfig.
+#include? "Local.xcconfig"
