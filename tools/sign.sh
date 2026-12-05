@@ -21,9 +21,11 @@ plist() { /usr/libexec/PlistBuddy -c "Print $2" "$1"; }
 # The route service must call the filter by the name this very filter build listens on.
 filter_plist="$app/Contents/Library/SystemExtensions/app.ipsurf.mac.filter.systemextension/Contents/Info.plist"
 service=$(plist "$filter_plist" :NetworkExtension:NEMachServiceName)
-[ "$service" = "$team.app.ipsurf.mac.filter.$(plist "$filter_plist" :CFBundleVersion)" ] &&
-    [ "$(plist "$app/Contents/XPCServices/app.ipsurf.mac.route.xpc/Contents/Info.plist" :IPSurfFilterService)" = "$service" ] ||
-    { echo "the filter's XPC name and the route service's differ" >&2; exit 1; }
+if [ "$service" != "$team.app.ipsurf.mac.filter.$(plist "$filter_plist" :CFBundleVersion)" ] ||
+    [ "$(plist "$app/Contents/XPCServices/app.ipsurf.mac.route.xpc/Contents/Info.plist" :IPSurfFilterService)" != "$service" ]; then
+    echo "the filter's XPC name and the route service's differ" >&2
+    exit 1
+fi
 
 profile() { # identifier -> path of a profile that grants what this identifier asks for
     local file="$profiles/$1.direct.provisionprofile" decoded="$work/$1.profile.plist"

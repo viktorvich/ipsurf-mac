@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # The pinned connection core: XTLS/libXray at a release tag (the one IPSurf for iPhone ships),
 # built with the Go toolchain and gomobile pinned in that tag. Sourced by the scripts.
 LIBXRAY_TAG=v26.11.9

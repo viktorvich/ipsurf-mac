@@ -1049,7 +1049,9 @@ rollback_install() {
   fi
   restore_exit_rules "$bk/nft" || return 1
   for unit in "${install_units[@]}"; do
-    [ "$unit" != ip-browser-hop-ports.service ] && [ -f "$bk/$unit.active" ] || continue
+    if [ "$unit" = ip-browser-hop-ports.service ] || [ ! -f "$bk/$unit.active" ]; then
+      continue
+    fi
     [ -s "$bk/nft" ] || return 1
     systemctl start "$unit" || failed=1
   done

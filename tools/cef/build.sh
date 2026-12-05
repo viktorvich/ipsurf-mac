@@ -11,6 +11,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source-path=SCRIPTDIR source=version.sh
 . "$here/version.sh"
 
 work=${1:?usage: build.sh <work-dir> [all|sync|patch|compile|distrib]}

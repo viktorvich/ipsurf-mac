@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034
 # The pinned Chromium Embedded Framework this release of IPSurf for Mac is built on.
 # Updating Chromium: take the new CEF release-branch commit and the Chromium tag it names
 # (CHROMIUM_BUILD_COMPATIBILITY.txt at that commit), update the four values, rebuild with

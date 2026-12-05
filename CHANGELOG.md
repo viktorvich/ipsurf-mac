@@ -2,6 +2,10 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.2.14
+
+- Clarify the Linux installer’s rollback condition and make the shell checks pass. Mac and iPhone build 50 include the same installer. Existing device keys and the network filter remain compatible.
+
 ## 0.2.13
 
 First public source release of IPSurf for Mac. Requires Apple silicon and macOS 15 or later. [Installation and downloads](docs/INSTALL.md)
@@ -46,7 +50,7 @@ First public source release of IPSurf for Mac. Requires Apple silicon and macOS 
 
 ### Packaging and verification
 
-- The app is designed for Developer ID distribution with an Apple-notarized installer. The public package installs
-  only IPSurf. Release notes identify the exact package SHA-256 and codec mode when an installer is attached.
+- The source build can produce an Apple-notarized Developer ID installer. The package created by the project script
+  installs IPSurf into Applications.
 - Release builds omit local build-machine paths from the linker debug map. The CEF and LibXray build inputs are pinned.
   The source can build in either open or proprietary codec mode. [Build instructions](README.md#build-from-source)

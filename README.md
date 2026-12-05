@@ -32,9 +32,8 @@
 
 ## Quick start
 
-1. **Get IPSurf.** Open [GitHub Releases](https://github.com/viktorvich/ipsurf-mac/releases). If a signed installer is listed under
-   **Assets**, download its `.pkg` and check its SHA-256 against the release notes. The notes identify the included codecs.
-   Source archives are for [building with Xcode](#build-from-source).
+1. **Build IPSurf.** Get the source from [GitHub Releases](https://github.com/viktorvich/ipsurf-mac/releases) and follow
+   [Build from source](#build-from-source) to make a signed installer for your Mac.
 2. **Allow the network filter.** Open IPSurf from Applications and follow the two macOS prompts in [First launch](#first-launch).
 3. **Add a server.** Import an IPSurf access key from your iPhone or another device, or install on your own VPS over SSH.
 4. **Check the exit.** The green toolbar button shows your profile and verified IP. Open **Server → Leak Test** for the measured
@@ -73,8 +72,8 @@ the Mac sibling of [IPSurf for iPhone](https://github.com/viktorvich/ip-browser)
 
 ## First launch
 
-1. Install the signed package from [Releases](https://github.com/viktorvich/ipsurf-mac/releases) and open **IPSurf for Mac**
-   from Applications. See the [installation guide](docs/INSTALL.md) for a checksum and Gatekeeper check.
+1. Install your signed package and open **IPSurf for Mac** from Applications. See the [installation guide](docs/INSTALL.md)
+   for the package and Gatekeeper checks.
 2. Allow its network filter, once:
    - macOS asks about a new network extension: open **System Settings → General → Login Items & Extensions → Network
      Extensions**, turn **IPSurf for Mac** on and enter an administrator's password;
