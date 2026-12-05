@@ -5,8 +5,8 @@
 <h1 align="center">IPSurf for Mac</h1>
 
 <p align="center">
-  <b>A Mac browser that reaches the internet only from your own server's IP address.<br>
-  If the server cannot be reached, pages wait. They never go out from your own address.</b>
+  <b>A Chromium browser for Mac that opens websites through your own server.<br>
+  The toolbar shows the verified exit IP. If the route is unavailable, pages wait.</b>
 </p>
 
 <p align="center">
@@ -17,7 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="#first-launch">First launch</a> ·
+  <a href="https://github.com/viktorvich/ipsurf-mac/releases">Releases and downloads</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#your-server">Your server</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#security-model">Security model</a> ·
@@ -28,18 +30,31 @@
 
 ---
 
+## Quick start
+
+1. **Get IPSurf.** Open [GitHub Releases](https://github.com/viktorvich/ipsurf-mac/releases). If a signed installer is listed under
+   **Assets**, download its `.pkg` and check its SHA-256 against the release notes. The notes identify the included codecs.
+   Source archives are for [building with Xcode](#build-from-source).
+2. **Allow the network filter.** Open IPSurf from Applications and follow the two macOS prompts in [First launch](#first-launch).
+3. **Add a server.** Import an IPSurf access key from your iPhone or another device, or install on your own VPS over SSH.
+4. **Check the exit.** The green toolbar button shows your profile and verified IP. Open **Server → Leak Test** for the measured
+   IP, clock and protections. The test marks a missing measurement as incomplete.
+
+You need an Apple silicon Mac with macOS 15 or later and either an IPSurf access key or your own server.
+[Installation, update and removal](docs/INSTALL.md)
+
 ## Why
 
 Some services let you in only from one IP address: an office allowlist, a hosting panel, an account that locks itself when
-the address changes. Others show what they show by country. IPSurf for Mac is **one browser that always uses one address —
-your server's — and keeps those logins apart from everything else**, while the rest of the Mac keeps its own network. It is
-the Mac sibling of IPSurf for iPhone and opens the same access keys.
+the address changes. Others show what they show by country. IPSurf for Mac keeps those logins in a separate browser and checks its route through your server before pages load.
+The rest of the Mac keeps its own network. It is
+the Mac sibling of [IPSurf for iPhone](https://github.com/viktorvich/ip-browser) and opens the same access keys.
 
 ## Features
 
 - **A real browser.** Chromium's own tabs, address bar and search, downloads, find on page, zoom, bookmarks, history, tabs
-  restored after quitting, sign-in popups and 3-D Secure, per-site permissions, Incognito windows, H.264/AAC video. It can be
-  your default browser.
+  restored after quitting, sign-in popups and 3-D Secure, per-site permissions, and Incognito windows. It can be your default
+  browser. H.264/AAC playback depends on the [codec mode](#codec-modes) of the installer.
 - **One address, enforced twice.** A kernel sandbox around Chromium's network process and a macOS network filter around every
   browser process leave only one way out: IPSurf's own tunnel to your server. There is no direct route to fall back to.
 - **The address in sight.** A button in the toolbar of every window, full screen included, names the server and the address
@@ -58,10 +73,8 @@ the Mac sibling of IPSurf for iPhone and opens the same access keys.
 
 ## First launch
 
-**You need** a Mac with Apple silicon and macOS 15 or later (measured on macOS 27.2), and either an access key or a server of
-your own.
-
-1. Install the package (`ipsurf-mac-<version>.pkg`) and open **IPSurf for Mac** from Applications.
+1. Install the signed package from [Releases](https://github.com/viktorvich/ipsurf-mac/releases) and open **IPSurf for Mac**
+   from Applications. See the [installation guide](docs/INSTALL.md) for a checksum and Gatekeeper check.
 2. Allow its network filter, once:
    - macOS asks about a new network extension: open **System Settings → General → Login Items & Extensions → Network
      Extensions**, turn **IPSurf for Mac** on and enter an administrator's password;
@@ -165,24 +178,34 @@ On a Mac with Apple silicon, full Xcode, [CMake](https://cmake.org) 3.21+, [Xcod
 Go (the pinned toolchain is fetched), git and python3. Building Chromium needs about 150 GB of free disk and several hours.
 
 ```sh
-tools/cef/build.sh ~/cef-work          # Chromium with IPSurf's patches and H.264/AAC; prints the archive's SHA-256
-#   put that digest into CEF_DIST_SHA256 in tools/cef/version.sh
-CEF_DIST=~/cef-work/dist/<archive>.tar.bz2 tools/setup.sh      # also builds the connection core (libXray)
+# Choose a codec mode. Use a separate work directory for each mode.
+CODECS=open tools/cef/build.sh "$HOME/cef-work-open"
+# Put the printed digest in CEF_DIST_SHA256 in tools/cef/version.sh.
+CEF_DIST=$(find "$HOME/cef-work-open/dist" -maxdepth 1 -name '*.tar.bz2' -print)
+CEF_DIST="$CEF_DIST" tools/setup.sh
 tools/test.sh
-TEAM=<team> tools/build.sh
-TEAM=<team> IDENTITY="Developer ID Application: …" PROFILES=<folder> tools/sign.sh "build/IPSurf for Mac.app"
-INSTALLER_IDENTITY="Developer ID Installer: …" tools/package.sh "build/IPSurf for Mac.app" IPSurf.pkg
+# Set TEAM, IDENTITY, PROFILES and INSTALLER_IDENTITY for your own Apple Developer account.
+TEAM="$TEAM" tools/build.sh
+TEAM="$TEAM" IDENTITY="$IDENTITY" PROFILES="$PROFILES" tools/sign.sh "build/IPSurf for Mac.app"
+INSTALLER_IDENTITY="$INSTALLER_IDENTITY" tools/package.sh "build/IPSurf for Mac.app" IPSurf.pkg
 ```
-
-H.264 and AAC are patented, and their licenses are separate from this source code: whoever distributes a build that contains
-them answers for those licenses. `CODECS=open tools/cef/build.sh ~/cef-work` builds Chromium without them (VP8, VP9, AV1, Opus
-and Vorbis remain); sites that offer only H.264 or AAC then do not play.
 
 Then notarize the package (`xcrun notarytool`) and staple the ticket: macOS loads the network filter only from a notarized,
 Developer ID signed app. Signing needs your own bundle identifiers (they start with `app.ipsurf.mac`: `project.yml`,
 `Config/`, `Sources/Shared/Identifiers.swift` and the places that name them) and two Developer ID provisioning profiles that
 grant the content filter (see `tools/sign.sh`). `tools/setup.sh --official` uses CEF's official build instead: it compiles and
 runs the tests, but without IPSurf's patches the browser refuses to serve pages.
+
+### Codec modes
+
+| Build command | Video and audio support |
+|---|---|
+| `CODECS=open tools/cef/build.sh ~/cef-work-open` | VP8, VP9, AV1, Opus and Vorbis. Sites that require H.264 or AAC media may fail to play it. |
+| `CODECS=proprietary tools/cef/build.sh ~/cef-work-proprietary` | Includes H.264 and AAC software decoding in the bundled FFmpeg and H.264 encoding in OpenH264. Chromium can also use macOS media frameworks where available. |
+
+Use the archive SHA-256 printed by the build for the selected mode in `tools/cef/version.sh`, then pass that archive to
+`tools/setup.sh`. The current pinned archive was built with `CODECS=proprietary`. Release notes state the mode of the exact
+installer. The codec patent terms are separate from IPSurf's source license. [CEF documentation on proprietary codecs](https://support.google.com/webdesigner/answer/10043691)
 
 <details><summary><b>Project layout</b></summary>
 
@@ -207,6 +230,11 @@ IPSurf for Mac stands on [Chromium](https://www.chromium.org) and the
 [Caddy](https://github.com/caddyserver/caddy), Apple's [SwiftNIO](https://github.com/apple/swift-nio),
 [SwiftNIO SSH](https://github.com/apple/swift-nio-ssh) and [Swift Crypto](https://github.com/apple/swift-crypto). Their
 licenses: [Resources/licenses.txt](Resources/licenses.txt).
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for local tests, bug reports and the checklist for route changes. User-facing
+changes should include both languages and a [changelog entry](CHANGELOG.md).
 
 ## License
 
