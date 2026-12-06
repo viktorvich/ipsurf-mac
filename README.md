@@ -5,171 +5,125 @@
 <h1 align="center">IPSurf for Mac</h1>
 
 <p align="center">
-  <b>A Chromium browser for Mac that opens websites through your own server.<br>
-  The toolbar shows the verified exit IP. If the route is unavailable, pages wait.</b>
+  <b>Browse through your own server. See the verified exit IP in every window.</b><br>
+  Chromium for Apple silicon, with separate browser data for each server.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-15%2B%20·%20Apple%20silicon-black?logo=apple" alt="macOS 15+ on Apple silicon">
-  <img src="https://img.shields.io/badge/engine-Chromium%20(CEF%20158)-4285F4?logo=googlechrome&logoColor=white" alt="Chromium, CEF 158">
-  <img src="https://img.shields.io/badge/server-Hysteria%202%20·%20XHTTP-0a7bbb" alt="Hysteria 2 and XHTTP">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0"></a>
+  <img src="https://img.shields.io/badge/macOS-15%2B%20%C2%B7%20Apple%20silicon-24292f?logo=apple" alt="macOS 15+ on Apple silicon">
+  <img src="https://img.shields.io/badge/engine-Chromium%20%C2%B7%20CEF-4285F4?logo=googlechrome&amp;logoColor=white" alt="Chromium with CEF">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-238636" alt="AGPL-3.0-or-later"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/viktorvich/ipsurf-mac/releases">Releases and downloads</a> ·
-  <a href="CHANGELOG.md">What's new</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#your-server">Your server</a> ·
+  <a href="docs/INSTALL.md">Install</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#security-model">Security model</a> ·
-  <a href="#questions">Questions</a> ·
-  <a href="#build-from-source">Build</a> ·
+  <a href="docs/LEAKS.md">Leak measurements</a> ·
+  <a href="SECURITY.md">Security</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="README.ru.md">Русский</a>
 </p>
 
 ---
 
+## Why IPSurf
+
+Use one server address for an office allowlist, a hosting panel, or an account that checks where you sign in from. IPSurf
+gives each server its own cookies, tabs, bookmarks and history. Your other apps keep their usual network routes.
+
+Mac and iPhone can use the same server and access-key format. Give each device its own key when you want to revoke
+access independently. [IPSurf for iPhone](https://github.com/viktorvich/ip-browser)
+
 ## Quick start
 
-1. **Build IPSurf.** Get the source from [GitHub Releases](https://github.com/viktorvich/ipsurf-mac/releases) and follow
-   [Build from source](#build-from-source) to make a signed installer for your Mac.
-2. **Allow the network filter.** Open IPSurf from Applications and follow the two macOS prompts in [First launch](#first-launch).
-3. **Add a server.** Import an IPSurf access key from your iPhone or another device, or install on your own VPS over SSH.
-4. **Check the exit.** The green toolbar button shows your profile and verified IP. Open **Server → Leak Test** for the measured
-   IP, clock and protections. The test marks a missing measurement as incomplete.
+**The public release includes the source and build instructions.** Build a signed package on an Apple silicon Mac with
+macOS 15 or later. [Source releases](https://github.com/viktorvich/ipsurf-mac/releases) · [Build from source](#build-from-source)
 
-You need an Apple silicon Mac with macOS 15 or later and either an IPSurf access key or your own server.
-[Installation, update and removal](docs/INSTALL.md)
+| Where you are starting | What to do |
+| --- | --- |
+| You have an access key or a QR code | Choose **Access key**. Paste the key, open a QR image, or click the `ipbrowser://` link. |
+| You have your own VPS | Choose **Server → Add a Server → Install on my server** and verify its SSH fingerprint. [Server requirements](#your-server) |
+| You are updating IPSurf | Quit the app and install the new signed package. Existing profiles, site data and tabs are preserved. [Update and recovery](docs/INSTALL.md#update-or-recover) |
 
-## Why
+### First launch
 
-Some services let you in only from one IP address: an office allowlist, a hosting panel, an account that locks itself when
-the address changes. Others show what they show by country. IPSurf for Mac keeps those logins in a separate browser and checks its route through your server before pages load.
-The rest of the Mac keeps its own network. It is
-the Mac sibling of [IPSurf for iPhone](https://github.com/viktorvich/ip-browser) and opens the same access keys.
+1. Open IPSurf from Applications and follow the macOS prompts to allow its network filter.
+2. Select your server. Once verification succeeds, the toolbar shows its name and exit IP.
+3. Open **Server → Leak Test** to see the observed address, WebRTC, geolocation and time-zone results.
 
-## Features
+[Installation, filter approval and removal](docs/INSTALL.md)
 
-- **A real browser.** Chromium's own tabs, address bar and search, downloads, find on page, zoom, bookmarks, history, tabs
-  restored after quitting, sign-in popups and 3-D Secure, per-site permissions, and Incognito windows. It can be your default
-  browser. H.264/AAC playback depends on the [codec mode](#codec-modes) of the installer.
-- **One address, enforced twice.** A kernel sandbox around Chromium's network process and a macOS network filter around every
-  browser process leave only one way out: IPSurf's own tunnel to your server. There is no direct route to fall back to.
-- **The address in sight.** A button in the toolbar of every window, full screen included, names the server and the address
-  websites see, and says when it is being checked.
-- **Pages wait, tabs stay.** After sleep, a change of network or a silent server, new requests wait until the exit address is
-  confirmed again.
-- **One server, one browser.** Each server has its own sign-ins, cookies and site data, tabs, bookmarks and history.
-- **Looks local, not just routed.** Websites see the server's time zone in pages, frames and workers; they get no location
-  and no address of your Mac through WebRTC.
-- **Your server in minutes.** Type its address and root password: IPSurf installs the server part over SSH and forgets the
-  password.
-- **Two connections, chosen for you.** UDP (Hysteria 2 with port hopping) and TCP (VLESS Encryption over XHTTP on port 443),
-  each proven to leave from the server's address before it may carry a page.
-- **Leak test built in.** *Server → Leak Test*.
-- **No accounts, no analytics, no ads, no servers of ours.** [Privacy](docs/PRIVACY.md).
+## What you can do
 
-## First launch
-
-1. Install your signed package and open **IPSurf for Mac** from Applications. See the [installation guide](docs/INSTALL.md)
-   for the package and Gatekeeper checks.
-2. Allow its network filter, once:
-   - macOS asks about a new network extension: open **System Settings → General → Login Items & Extensions → Network
-     Extensions**, turn **IPSurf for Mac** on and enter an administrator's password;
-   - macOS then asks whether IPSurf for Mac may filter network content: choose **Allow**.
-
-   Without the filter the browser does not open.
-3. Add a server:
-   - **Access key**: paste it (⌘V) or open a picture of its QR code. Clicking an `ipbrowser://` link works too.
-   - or **Install on my server** (below).
-4. Browse. The toolbar button turns green with the server's name and address. *Server → Leak Test* shows what websites can see.
-
-## Your server
-
-Any VPS with **Ubuntu 22.04/24.04 or Debian 12/13**, x86_64 or arm64, 1 GB of RAM and one public IPv4. Choose the country
-whose address websites should see.
-
-*Server → Add a Server → Install on my server*: address, user (`root`, or a user with `sudo`), password → **Install**.
-IPSurf installs Hysteria 2 (UDP 443 with port hopping) and Xray-core (VLESS Encryption over XHTTP on TCP 443, next to a small
-website with a Let's Encrypt certificate for the server's address). If the certificate cannot be issued — TCP 80 closed at the
-provider or taken by another program — the server offers UDP only and the app says so. Only official releases, checked by
-checksum. The password is not stored. Before the first password goes, the app shows the server's SSH key fingerprint to compare with the
-hosting console; the accepted key is remembered and checked before a password is ever sent again, and
-the app's own key on the server can run one management command, never a shell.
-
-*Server → Servers…* switches, renames, deletes and shares servers (a key or QR code; anyone with it uses your server). For a
-server installed from this Mac it also lists devices: a new key for another device, or revoke one. To remove IPSurf from the
-server: `sudo ip-browser-manage uninstall`.
+| Use IPSurf for | What you get |
+| --- | --- |
+| Everyday browsing | Chromium tabs, address-bar search, downloads, bookmarks, history, find on page, zoom, sign-in popups and Incognito. You can make IPSurf your default browser. |
+| Separate accounts | Each server profile reopens with its own sign-ins, site data and tabs. Switch profiles from the **Server** menu. |
+| A visible, verified route | The toolbar in every window shows the profile, exit IP and connection state. If verification fails, new pages wait. A verified alternative can carry new requests. |
+| Consistent site location signals | IPSurf uses the learned server time zone for pages, frames and workers. It uses UTC while the zone is unknown. Geolocation requests are denied and WebRTC cannot reveal the Mac's address. |
+| Sharing access | Create a key or QR code for another device and revoke that device from **Server → Servers…**. Open the **⋯** menu beside a managed server and choose **Devices…**. |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    B["Chromium<br/>(pages, frames, workers)"] -- "proxy only,<br/>per-session credential" --> G["LocalGate<br/>127.0.0.1"]
-    G -- "only connections whose exit<br/>was verified" --> X["Xray core<br/>in the app's service"]
-    X -- "UDP · Hysteria 2" --> S[("Your server")]
-    X -- "TCP 443 · VLESS over XHTTP" --> S
-    S --> W["Websites see<br/>one address"]
-    F["macOS network filter"] -. "drops every other flow<br/>of the browser" .- B
-    K["kernel sandbox:<br/>loopback only"] -. "around the network process" .- B
+    subgraph MAC["Your Mac"]
+        B["Chromium browser"] --> G["Loopback gate<br/>127.0.0.1"]
+        G -->|"Verified transports"| X["IPSurf route service<br/>Xray core"]
+        K["Kernel sandbox"] -. "Limits the network process to loopback" .-> B
+        F["macOS network filter"] -. "Restricts browser socket flows" .-> B
+    end
+    X -->|"UDP · Hysteria 2"| S["Your server"]
+    X -->|"TCP 443 · VLESS over XHTTP"| S
+    S -->|"Website requests · pinned IPv4"| W["Websites"]
+    classDef route fill:#12465d,stroke:#2786a4,color:#fff;
+    class G,X,S route;
 ```
 
-- The connection core has no direct route: its only outbounds are your server's two connections. Names are resolved on the
-  server.
-- Before pages pass, three public address services are asked through each connection; two must see the profile's address.
-  A different address closes websites until you accept it.
-- The filter is proven every two seconds: if it stops dropping the browser's test connection, the browser closes at once and
-  the next launch repairs the protection.
+The gate admits each transport after two of three public IP witnesses agree on the profile's address. The app checks again
+while the route is in use. The route service reaches the selected server, where website names are resolved. Hysteria uses
+port hopping. XHTTP is available when the server's TCP front end is configured.
 
-More: [architecture](docs/ARCHITECTURE.md) · [leak measurements](docs/LEAKS.md) · [privacy](docs/PRIVACY.md) ·
-[testing](docs/TESTING.md)
+[Architecture and recovery](docs/ARCHITECTURE.md) · [Route tests](docs/TESTING.md)
 
 ## Security model
 
-| IPSurf for Mac makes sure that… | …and does not claim to |
-|---|---|
-| pages, their names and downloads leave your Mac only through your server, or not at all; websites see the server's address, checked before pages pass and again while they do | hide what you do from **your server's owner** (they see which sites you connect to, not HTTPS content) |
-| each connection proved its exit address before carrying a page | make you anonymous like Tor: your Mac's traits (screen, fonts, graphics, language) are visible to websites |
-| WebRTC gives pages no address of your Mac, and location is refused | route macOS's own system services (updates, certificate checks) — they are not website traffic |
-| servers share nothing in the browser: sign-ins, cookies, storage, tabs, history | defend against someone with administrator rights on your Mac |
-| other programs' traffic is left alone (only a change of the filter next to another network filter can break their open connections, and IPSurf asks first) | protect other programs |
-| the app's key on your server runs one management command, never a shell; your password goes only to the server key you confirmed | compare that key for you: before the first password is sent, IPSurf shows the server's key fingerprint to check against your hoster's console, then requires that key every time |
-| on the server, IPSurf's parts send only from the address its setup recorded (an nftables rule: keep it, do not flush nftables) | the address a provider's NAT in front of your server shows: if it changes between two checks, websites can see the new one until the next check closes them |
+| Check | What to expect |
+| --- | --- |
+| Network route | The browser can reach its loopback gate. When a transport loses admission, the gate closes its open streams. macOS system services and other apps use their usual routes. |
+| Public IP | The installer pins the source address on the VPS while its firewall rule is in place. If the provider changes NAT outside the VPS, websites can see a different address until the next check detects it. |
+| SSH setup | Compare the SSH host-key fingerprint with the hosting console before sending a password. IPSurf remembers the confirmed key, discards the password, and uses a restricted management key. |
+| Site privacy | Websites can still see identifying traits such as language and display size. The server operator can see which sites are reached. HTTPS protects page contents in transit. |
+| Leak Test | The built-in page reports completed and incomplete checks separately. Use the linked external tests for DNS, WebTransport and passkey requests. |
 
-Found a way around it? Please report it privately: [SECURITY.md](SECURITY.md).
+The browser stops when it loses verified filter protection. With a second active content filter, macOS can interrupt other
+apps' open TCP connections during a filter change. IPSurf asks first when it detects this case.
+
+IPSurf has no accounts, analytics or ads. [Security reports](SECURITY.md) · [Measurements and limits](docs/LEAKS.md) · [Privacy](docs/PRIVACY.md)
+
+## Your server
+
+| Requirement | Details |
+| --- | --- |
+| Host | Ubuntu 22.04 or 24.04, or Debian 12 or 13. x86_64 or arm64, systemd, one public IPv4. Start with 1 GB of RAM. |
+| UDP | Hysteria 2 uses UDP 443 and ports 20000–29999 for port hopping. |
+| TCP | Xray-core uses VLESS Encryption over XHTTP on TCP 443, behind a small Caddy site. TCP 80 allows certificate issuance. If the certificate cannot be issued, the installer can offer UDP only. |
+| Device access | The installer creates a separate key per device. The Mac that installed the server can list, add and revoke devices. |
+| Remove | Run `sudo ip-browser-manage uninstall` on your server to remove the IPSurf services and the firewall openings they added. |
+
+Open **Server → Add a Server → Install on my server**. Use `root` or an SSH account with `sudo`. Choose a VPS with a stable
+public address for allowlists. [Shared installer](Server/install.sh) · [Installation guide](docs/INSTALL.md)
 
 ## Questions
 
-**Does it change my Mac's network?** No. Only IPSurf's browser is routed to your server; VPN apps, SSH and other programs
-keep their own routes. The filter looks at every new connection of the Mac to find the browser's own and lets all others
-pass. Turning the filter on, replacing it or removing it leaves other programs' open connections alone — unless another
-network filter is running that does not ask macOS to keep them, as some VPN clients and firewalls don't (Cisco Secure
-Client, LuLu). Then macOS itself drops other programs' open TCP connections at that moment (in measurements, SSH sessions
-and downloads ended; UDP went on; new connections worked at once), so IPSurf asks first: **Now** or **Later**, which
-changes nothing. At the instant the filter is first turned on, a single new request of another program can fail
-([measurements](docs/LEAKS.md#other-programs-on-the-mac)).
+**What if the connection chip changes colour?** **Server → Check the Route Again** starts another verification round.
+**Server → Connection Log…** shows the result. Compare an unexpected exit IP with your server before accepting it.
 
-**Why does macOS ask about the local network?** Only if you install a server whose address is in your local network.
+**Does IPSurf replace my VPN?** IPSurf routes its own browser through your server. Your VPN can still carry the connection
+from the Mac to that server. Other apps continue using their existing routes.
 
-**The button says «no network», «checking…» or «exit address changed».** Pages wait. *Server → Check the Route Again*
-repeats the check; *Server → Connection Log…* says what happened. An «exit address changed» means websites would now see
-another address: accept it only if you moved the server.
-
-**IPSurf closed itself with a message about its filter.** The filter stopped protecting the browser (turned off, replaced or
-crashed). Open IPSurf again: it explains and repairs; your tabs come back.
-
-**Updating?** Install the newer package over the old one: servers, tabs and site data stay. The network filter has its own
-version: IPSurf replaces it only when the filter itself changed, without macOS asking its questions again, and asks you
-first if another network filter would make the replacement break open connections.
-
-**I used a 0.1 build.** Version 0.2 connects through the IPSurf server and access keys instead of SSH sessions; add your
-server again. Data of 0.1 is not used. The first start of 0.2 replaces the network filter once.
-
-**How do I remove it?** *IPSurf for Mac → Remove the Network Filter…* (administrator; next to another network filter IPSurf
-asks about open connections first), move the app to the Trash, delete
-`~/Library/Application Support/IPSurf for Mac` and, in Keychain Access, the items «IPSurf for Mac servers» and
-«IPSurf for Mac Safe Storage».
+**Can I use a profile from 0.1?** Add the server again with an IPSurf access key or install the 0.2 server. Version 0.1 used
+SSH sessions and kept its browser data separately.
 
 ## Build from source
 
