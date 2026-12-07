@@ -264,18 +264,18 @@ final class RouteService: NSObject, RouteServiceXPC {
     private func install(_ request: InstallRequest, _ respond: @escaping (RouteReply) -> Void) {
         Task { [self] in
             do {
-                let profile = try await installer.install(request) { [weak self] kind in
+                let installation = try await installer.install(request) { [weak self] kind in
                     self?.broadcast(.installProgress(InstallProgress(kind: kind)))
                 }
                 await MainActor.run {
                     self.change(respond) {
                         // The name typed in the install window is the person's latest word, also when the
                         // server already had a profile here: it goes into the same write as the new access.
-                        var named = profile
+                        var named = installation.profile
                         let name = request.name.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !name.isEmpty { named.name = name }
                         let stored = try self.upsertRestarting(named, updating: request.replacing, renaming: !name.isEmpty)
-                        return .profile(self.summary(stored))
+                        return .installed(self.summary(stored), warnings: installation.warnings)
                     }
                 }
             } catch {

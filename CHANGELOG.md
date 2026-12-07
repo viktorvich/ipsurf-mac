@@ -2,6 +2,11 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.2.15
+
+- Server setup starts with the IP address and password. SSH overrides are optional, and keys and QR codes have their own entry point.
+- Setup shows the component being downloaded and gives a reason and a next step when it stops. If another service is using a TCP port, IPSurf shows the port and service and reports whether setup proceeded with UDP only.
+
 ## 0.2.14
 
 - Clarify the Linux installer’s rollback condition and make the shell checks pass. Mac and iPhone build 50 include the same installer. Existing device keys and the network filter remain compatible.

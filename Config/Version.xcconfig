@@ -1,6 +1,6 @@
 // The one place IPSurf for Mac's versions are set.
-MARKETING_VERSION = 0.2.14
-CURRENT_PROJECT_VERSION = 37
+MARKETING_VERSION = 0.2.15
+CURRENT_PROJECT_VERSION = 38
 // The network filter changes less often than the app: macOS replaces it only when these change.
 // A replacement briefly interrupts the browser and, next to another network filter, breaks other
 // programs' open connections, so these move with the filter's code and only with it

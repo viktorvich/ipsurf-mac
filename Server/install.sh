@@ -67,11 +67,18 @@ arch() {
   esac
 }
 
-fetch() { # url sha256 destination
-  local tmp; tmp=$(mktemp)
-  curl -fsSL --retry 3 --connect-timeout 15 -o "$tmp" "$1" || { rm -f "$tmp"; fail download "$1"; }
-  echo "$2  $tmp" | sha256sum -c --quiet - || { rm -f "$tmp"; fail checksum "$1"; }
-  mv "$tmp" "$3"
+fetch() { # component url sha256 destination
+  local component=$1 url=$2 hash=$3 dest=$4 tmp rc
+  step 2 "Downloading $component"
+  tmp=$(mktemp)
+  if curl -fsSL --retry 2 --retry-max-time 60 --connect-timeout 15 --max-time 120 -o "$tmp" "$url"; then
+    echo "$hash  $tmp" | sha256sum -c --quiet - || { rm -f "$tmp"; fail checksum "$component · $url"; }
+    mv "$tmp" "$dest"
+  else
+    rc=$?
+    rm -f "$tmp"
+    fail download "$component · curl $rc · $url"
+  fi
 }
 
 public_ip() {
@@ -198,7 +205,10 @@ install_packages() {
     tcp=$(ss -Htlnp '( sport = :443 or sport = :80 )' 2>/dev/null | head -1 || true)
   fi
   if [ -n "$tcp" ]; then
-    warn web_ports_busy "TCP 80/443 used by: $(printf '%s' "$tcp" | grep -o 'users:(("[^"]*' | cut -d'"' -f2) - XHTTP is skipped"
+    local port process
+    port=$(awk '{sub(/.*:/, "", $4); print $4}' <<< "$tcp")
+    process=$(sed -n 's/.*users:(("\([^"]*\)".*/\1/p' <<< "$tcp")
+    warn web_ports_busy "TCP ${port:-80/443}${process:+ · $process}"
     WEB_PORTS_BUSY=1
   else
     WEB_PORTS_BUSY=0
@@ -218,11 +228,13 @@ install_binaries() {
     CA_SHA=5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165
   fi
   if [ "$(cat "$LIB/versions" 2>/dev/null)" != "$HY_VER $XRAY_VER $CADDY_VER" ]; then
-    fetch "https://github.com/apernet/hysteria/releases/download/app/$HY_VER/hysteria-linux-$a" "$HY_SHA" "$LIB/hysteria"
-    fetch "https://github.com/XTLS/Xray-core/releases/download/$XRAY_VER/$XR_ZIP" "$XR_SHA" "$LIB/xray.zip"
-    unzip -o -q "$LIB/xray.zip" xray -d "$LIB" && rm -f "$LIB/xray.zip"
-    fetch "https://github.com/caddyserver/caddy/releases/download/v$CADDY_VER/caddy_${CADDY_VER}_linux_$a.tar.gz" "$CA_SHA" "$LIB/caddy.tgz"
-    tar -xzf "$LIB/caddy.tgz" -C "$LIB" caddy && rm -f "$LIB/caddy.tgz"
+    fetch Hysteria "https://github.com/apernet/hysteria/releases/download/app/$HY_VER/hysteria-linux-$a" "$HY_SHA" "$LIB/hysteria"
+    fetch Xray "https://github.com/XTLS/Xray-core/releases/download/$XRAY_VER/$XR_ZIP" "$XR_SHA" "$LIB/xray.zip"
+    unzip -o -q "$LIB/xray.zip" xray -d "$LIB" || fail extract Xray
+    rm -f "$LIB/xray.zip"
+    fetch Caddy "https://github.com/caddyserver/caddy/releases/download/v$CADDY_VER/caddy_${CADDY_VER}_linux_$a.tar.gz" "$CA_SHA" "$LIB/caddy.tgz"
+    tar -xzf "$LIB/caddy.tgz" -C "$LIB" caddy || fail extract Caddy
+    rm -f "$LIB/caddy.tgz"
     chmod 755 "$LIB/hysteria" "$LIB/xray" "$LIB/caddy"
     echo "$HY_VER $XRAY_VER $CADDY_VER" > "$LIB/versions"
   fi
@@ -1091,20 +1103,20 @@ case "$VERB" in
     step 1 "Checking the server"; install_packages
     install_snapshot
     if [ "$IS_FRESH" = 0 ]; then migrate_legacy; fi
-    step 2 "Downloading Hysteria $HY_VER, Xray $XRAY_VER, Caddy $CADDY_VER (checksums pinned)"; install_binaries
+    step 2 "Preparing downloads"; install_binaries
     step 3 "Creating keys"; ensure_secrets
     decide_source || fail no_ipv4 "could not save the local source for the exit"
     step 4 "Adding this device"; add_device_files "$DEVICE"
     step 5 "Writing the configuration"; write_configs || fail core "invalid server configuration"; write_units
     step 6 "Opening UDP 443 and the hop range"; write_firewall
     step 7 "Starting the tunnel"; restart_all
-    step 8 "Getting a certificate for the website front (up to 60 s)"
+    if [ "$WEB_PORTS_BUSY" = 0 ]; then step 8 "Getting a certificate"; fi
     if [ "$WEB_PORTS_BUSY" = 0 ] && xhttp_ready 60 "$DEVICE"; then touch "$ETC/xhttp-ok"
     else
-      if [ -f "$ETC/xhttp-ok" ]; then
-        warn xhttp_unavailable "XHTTP is unavailable, the verified HOP route remains"
+      if [ "$WEB_PORTS_BUSY" = 0 ] && [ -f "$ETC/xhttp-ok" ]; then
+        warn xhttp_unavailable "XHTTP is unavailable"
       elif [ "$WEB_PORTS_BUSY" = 0 ]; then
-        warn no_certificate "Let's Encrypt gave no certificate for $(cat "$ETC/endpoint") (TCP 80 closed by the provider or NAT) - XHTTP is skipped"
+        warn no_certificate "Could not verify the TCP connection or obtain its certificate"
       fi
       rm -f "$ETC/xhttp-ok"
       systemctl disable --now ip-browser-web >/dev/null 2>&1 || true

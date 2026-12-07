@@ -242,8 +242,10 @@ private final class ExecHandler: ChannelDuplexHandler, @unchecked Sendable {
         while let i = pending.firstIndex(of: 0x0A) {
             let text = String(decoding: pending[..<i], as: UTF8.self)
             pending.removeSubrange(...i)
-            tail.append(text)
-            if tail.count > 6 { tail.removeFirst() }
+            if !text.hasPrefix("@@result ") {
+                tail.append(text)
+                if tail.count > 6 { tail.removeFirst() }
+            }
             line(text)
         }
     }

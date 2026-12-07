@@ -14,22 +14,26 @@ struct AddServerView: View {
     let initialKey: String
     let added: (UUID) -> Void
     let cancel: (() -> Void)?
-    @State private var way = Way.key
+    @State private var selectedWay: Way?
+    @State private var installing = false
+
+    private var way: Way { selectedWay ?? (initialKey.isEmpty ? .install : .key) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if replacing == nil {
-                Picker("", selection: $way) {
-                    Text(L("add.key")).tag(Way.key)
+                Picker(L("add.title"), selection: Binding(get: { way }, set: { selectedWay = $0 })) {
                     Text(L("add.install")).tag(Way.install)
+                    Text(L("add.key")).tag(Way.key)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .disabled(installing)
             }
             if replacing == nil, way == .key {
                 KeyImportView(model: model, initialKey: initialKey, added: added, cancel: cancel)
             } else {
-                InstallView(model: model, replacing: replacing, added: added, cancel: cancel)
+                InstallView(model: model, replacing: replacing, added: added, cancel: cancel, running: $installing)
             }
         }
     }

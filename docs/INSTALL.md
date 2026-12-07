@@ -24,9 +24,9 @@ Record the SHA-256 of your package. Gatekeeper should report `accepted` and `sou
 2. In **System Settings → General → Login Items & Extensions → Network Extensions**, turn on the IPSurf filter when
    macOS asks. Enter an administrator password if prompted. When macOS asks whether IPSurf can filter network content,
    choose **Allow**. The browser stays closed until it can verify its filter.
-3. Choose **Access key** and paste the key or open its QR image. To use your own VPS, choose **Install on my server**,
-   enter the SSH address and login, and compare the SSH host key fingerprint with your provider's console before accepting
-   it. Keep your access key private. [Server requirements](../README.md#your-server)
+3. Choose **My server**, enter the IP and password from your hosting control panel, and click **Set up server**.
+   On the first connection, check the fingerprint from your hosting provider. If someone sent you a key or QR code,
+   choose **I have a key or QR code**. [Server requirements](../README.md#your-server)
 4. The toolbar turns green when the exit is verified. **Server → Leak Test** shows the observed IP and checks the clock,
    WebRTC and location. The [measurements](LEAKS.md) describe what the test covers.
 

@@ -12,7 +12,10 @@ struct InstallView: View {
     @State private var user = "root"
     @State private var password = ""
     @State private var name = ""
-    @State private var running = false
+    @Binding var running: Bool
+    @State private var advanced = false
+    @State private var completed: UUID?
+    @State private var completedWarnings: [InstallProgress.Kind] = []
     @State private var failure: InstallFailure?
     @State private var problem: Notice?
 
@@ -20,41 +23,36 @@ struct InstallView: View {
     private var askingKey: Bool { failure?.presentedHostKey != nil }
 
     private var ready: Bool {
-        !host.trimmingCharacters(in: .whitespaces).isEmpty && !user.isEmpty && !password.isEmpty
+        !host.trimmingCharacters(in: .whitespaces).isEmpty && !user.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
             && (1...65535).contains(Int(port) ?? 0)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L("install.footer")).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
-                field(L("install.host"), TextField(L("install.host.hint"), text: $host))
-                field(L("install.port"), TextField("22", text: $port).frame(width: 80))
-                field(L("install.user"), TextField("root", text: $user))
-                field(L("install.password"), SecureField(L("install.password.hint"), text: $password))
-                field(L("install.name"), TextField(L("install.name.hint"), text: $name))
-            }
-            .textFieldStyle(.roundedBorder)
-            .disabled(running)
-            if running || (failure != nil && !askingKey) || (!model.installSteps.isEmpty && !askingKey) { progress }
-            if let failure { explain(failure) }
-            if let problem { ProblemText(notice: problem) }
-            if !running {
-                DisclosureGroup(L("install.where")) { note(L("install.where.text")) }
-                DisclosureGroup(L("install.what")) { note(L("install.what.text")) }
-            }
-            HStack {
-                if let cancel { Button(L("cancel"), action: cancel).keyboardShortcut(.cancelAction).disabled(running) }
-                Spacer()
-                if running { ProgressView().controlSize(.small) }
-                // While a key waits for the person's check, Return must not start anything.
-                if !askingKey {
-                    Button(L(replacing == nil ? "install.go" : "install.again")) { install(trusting: nil) }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!ready || running)
+        VStack(alignment: .leading, spacing: 12) {
+            if let completed {
+                Label(L("install.saved"), systemImage: "checkmark.circle").font(.headline)
+                warnings(completedWarnings)
+                HStack {
+                    Spacer()
+                    Button(L("install.continue")) {
+                        running = false
+                        added(completed)
+                    }
+                    .keyboardShortcut(.defaultAction)
                 }
+            } else {
+                form
+                if running { currentStep }
+                if let failure { explain(failure) }
+                if let problem { ProblemText(notice: problem) }
+                if !askingKey {
+                    warnings(warningEvents)
+                    if !running, !model.installSteps.isEmpty { diagnostics }
+                }
+                actions
             }
         }
+        .interactiveDismissDisabled(running || completed != nil)
         // A key and its fingerprint belong to one address, port and user: changing them asks again.
         .onChange(of: host) { forgetKeyQuestion() }
         .onChange(of: port) { forgetKeyQuestion() }
@@ -66,6 +64,38 @@ struct InstallView: View {
                 if let managedPort = replacing.managedPort { port = String(managedPort) }
                 if let managedUser = replacing.managedUser, !managedUser.isEmpty { user = managedUser }
                 name = replacing.name
+            }
+        }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            note(L("install.footer"))
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
+                field(L("install.host"), TextField(L("install.host.hint"), text: $host))
+                field(L("install.password"), SecureField(L("install.password.hint"), text: $password))
+            }
+            DisclosureGroup(L("install.advanced"), isExpanded: $advanced) {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 8) {
+                    field(L("install.user"), TextField("root", text: $user))
+                    field(L("install.port"), TextField("22", text: $port))
+                    field(L("install.name"), TextField(L("install.name.hint"), text: $name))
+                }
+                .padding(.top, 6)
+            }
+        }
+        .textFieldStyle(.roundedBorder)
+        .disabled(running)
+    }
+
+    private var actions: some View {
+        HStack {
+            if let cancel { Button(L("cancel"), action: cancel).keyboardShortcut(.cancelAction).disabled(running) }
+            Spacer()
+            if !askingKey, !running {
+                Button(L(replacing == nil ? "install.go" : "install.again")) { install(trusting: nil) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!ready)
             }
         }
     }
@@ -83,23 +113,58 @@ struct InstallView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var progress: some View {
-        ScrollViewReader { reader in
+    private var currentStep: some View {
+        let current = model.installSteps.last { event in
+            if case .warning = event { return false }
+            return true
+        }
+        return HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(verbatim: current.map(L10n.progress) ?? L("install.starting"))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var warningEvents: [InstallProgress.Kind] {
+        model.installSteps.filter { event in
+            if case .warning = event { return true }
+            return false
+        }
+    }
+
+    @ViewBuilder private func warnings(_ events: [InstallProgress.Kind]) -> some View {
+        ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+            if case .warning(_, let detail) = event {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(L10n.progress(event), systemImage: "exclamationmark.triangle")
+                    if let detail { diagnosticLine(detail) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var diagnostics: some View {
+        DisclosureGroup(L("install.diagnostics")) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(model.installSteps.enumerated()), id: \.offset) { item in
-                        Text(verbatim: L10n.progress(item.element)).font(.callout).id(item.offset)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(model.installSteps.enumerated()), id: \.offset) { _, event in
+                        if case .step(let number, let total, _) = event {
+                            diagnosticLine("\(number)/\(total)  \(L10n.progress(event))")
+                        } else {
+                            diagnosticLine(L10n.progress(event))
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(height: 110)
-            .onChange(of: model.installSteps.count) {
-                reader.scrollTo(model.installSteps.count - 1)
-            }
         }
-        .padding(8)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func diagnosticLine(_ text: String) -> some View {
+        Text(verbatim: text).font(.caption.monospaced()).foregroundStyle(.secondary)
+            .lineLimit(4).textSelection(.enabled)
     }
 
     @ViewBuilder private func explain(_ failure: InstallFailure) -> some View {
@@ -108,8 +173,7 @@ struct InstallView: View {
             Label(text.title, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             if !text.advice.isEmpty { note(text.advice) }
             if !failure.detail.isEmpty, failure.presentedFingerprint.map({ !failure.detail.contains($0) }) ?? true {
-                Text(verbatim: failure.detail).font(.caption.monospaced()).foregroundStyle(.secondary)
-                    .lineLimit(6).textSelection(.enabled)
+                diagnosticLine(failure.detail)
             }
             if let key = failure.presentedHostKey, let fingerprint = failure.presentedFingerprint {
                 Text(verbatim: fingerprint).font(.callout.monospaced()).textSelection(.enabled)
@@ -140,12 +204,18 @@ struct InstallView: View {
         model.route.send(.install(request)) { reply in
             running = false
             switch reply {
-            case .profile(let profile):
+            case .installed(let profile, let warnings):
                 password = ""
-                added(profile.id)
+                if warnings.isEmpty {
+                    added(profile.id)
+                } else {
+                    completedWarnings = warnings
+                    completed = profile.id
+                    running = true
+                }
             case .installFailed(let value): failure = value
             case .failed(let notice): problem = notice
-            default: break
+            default: problem = Notice("problem.other.title")
             }
         }
     }

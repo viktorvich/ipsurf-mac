@@ -41,6 +41,7 @@ enum RouteReply: Codable {
     case confirmed(Bool)
     case keyPreview(KeyPreview)
     case profile(ProfileSummary)
+    case installed(ProfileSummary, warnings: [InstallProgress.Kind])
     case text(String)
     case devices([String])
     case failed(Notice)

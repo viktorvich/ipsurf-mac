@@ -106,7 +106,7 @@ struct InstallProgress: Codable, Equatable {
         /// A step of the server script: number, total and its own text.
         case step(Int, of: Int, String)
         /// A warning of the server script, by code.
-        case warning(String)
+        case warning(String, detail: String? = nil)
     }
     var kind: Kind
 }

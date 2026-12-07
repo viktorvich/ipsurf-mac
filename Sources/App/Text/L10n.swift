@@ -33,11 +33,16 @@ enum L10n {
         switch kind {
         case .connecting(let host): return L("install.connecting", host)
         case .retrying(let attempt): return L("install.retry", attempt)
-        case .step(let number, let total, let text):
-            // A step may report that it waits (the server's own updates hold its package manager).
+        case .step(let number, _, let text):
+            if number == 2, text.hasPrefix("Downloading "),
+                let component = text.split(separator: " ").dropFirst().first,
+                ["Hysteria", "Xray", "Caddy"].contains(component)
+            {
+                return L("step.2.component", String(component))
+            }
             let key = text.hasPrefix("Waiting") ? "step.\(number).waiting" : "step.\(number)"
-            return "\(number)/\(total) · " + (known(key) ?? known("step.\(number)") ?? text)
-        case .warning(let code): return "⚠️ " + (known("warn.\(code)") ?? code)
+            return known(key) ?? known("step.\(number)") ?? text
+        case .warning(let code, _): return known("warn.\(code)") ?? L("warn.other")
         }
     }
 

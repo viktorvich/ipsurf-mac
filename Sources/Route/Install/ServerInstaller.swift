@@ -30,7 +30,7 @@ final class ServerInstaller {
     /// Install (or reinstall) on the person's server. The SSH host key this Mac already trusts for
     /// that address (or the one the person just confirmed) is required BEFORE the password is sent.
     /// Called off the main queue; `progress` is delivered on the main queue.
-    func install(_ request: InstallRequest, progress: @escaping Progress) async throws -> ServerProfile {
+    func install(_ request: InstallRequest, progress: @escaping Progress) async throws -> (profile: ServerProfile, warnings: [InstallProgress.Kind]) {
         guard !script.isEmpty else { throw InstallProblem(code: "other", detail: "install.sh is missing", host: request.host) }
         let report: Progress = { kind in DispatchQueue.main.async { progress(kind) } }
         let managed = await MainActor.run { store.profiles.compactMap(\.management) }
@@ -74,11 +74,17 @@ final class ServerInstaller {
         let run = "\(elevate)bash \(Self.quote(file)) \(args); rc=$?; rm -f \(Self.quote(file)); exit $rc"
         let stdin = sudoNeedsPassword ? Data((request.password + "\n").utf8) : Data()
         var lastLines: [String] = []
+        var warnings: [InstallProgress.Kind] = []
         do {
             try await ssh.run(run, stdin: stdin) { line in
-                lastLines.append(line)
-                if lastLines.count > 8 { lastLines.removeFirst() }
-                Self.parse(line, host: request.host, progress: report, problem: { problem = $0 }) { result = $0 }
+                if !line.hasPrefix("@@result ") {
+                    lastLines.append(line)
+                    if lastLines.count > 8 { lastLines.removeFirst() }
+                }
+                Self.parse(line, host: request.host, progress: { event in
+                    if case .warning = event { warnings.append(event) }
+                    report(event)
+                }, problem: { problem = $0 }) { result = $0 }
             }
         } catch {
             if let problem { throw problem }
@@ -97,11 +103,12 @@ final class ServerInstaller {
                 ?? InstallProblem(code: "no_result", detail: lastLines.suffix(3).joined(separator: " "), host: request.host)
         }
         try XrayEngine.validate(links: links)
-        return ServerProfile(
+        let profile = ServerProfile(
             name: request.name, links: links, exitIPv4: ip, origin: .installed,
             management: .init(
                 host: request.host, port: request.port, user: request.user, hostKey: ssh.seenHostKey ?? "",
                 privateKeyPEM: key.rawRepresentation.base64EncodedString(), device: device))
+        return (profile, warnings)
     }
 
     /// A fresh VPS is brute-forced by bots from its first minute; OpenSSH then drops new
@@ -199,7 +206,7 @@ final class ServerInstaller {
             problem(InstallProblem(code: parts.first ?? "other", detail: parts.count > 1 ? parts[1] : "", host: host))
         } else if line.hasPrefix("@@warn ") {
             let parts = line.dropFirst(7).split(separator: " ", maxSplits: 1).map(String.init)
-            progress(.warning(parts.first ?? ""))
+            progress(.warning(parts.first ?? "", detail: parts.count > 1 ? parts[1] : nil))
         } else if line.hasPrefix("@@step ") {
             let parts = line.dropFirst(7).split(separator: " ", maxSplits: 2).map(String.init)
             if parts.count == 3, let step = Int(parts[0]), let total = Int(parts[1]) {

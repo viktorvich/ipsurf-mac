@@ -41,8 +41,8 @@ macOS 15 or later. [Source releases](https://github.com/viktorvich/ipsurf-mac/re
 
 | Where you are starting | What to do |
 | --- | --- |
-| You have an access key or a QR code | Choose **Access key**. Paste the key, open a QR image, or click the `ipbrowser://` link. |
-| You have your own VPS | Choose **Server → Add a Server → Install on my server** and verify its SSH fingerprint. [Server requirements](#your-server) |
+| You have an access key or a QR code | Choose **I have a key or QR code**. Paste the key, open a QR image, or click the `ipbrowser://` link. |
+| You have your own VPS | Choose **Server → Add a Server → My server**. Enter the IP and password from your hosting provider. [Server requirements](#your-server) |
 | You are updating IPSurf | Quit the app and install the new signed package. Existing profiles, site data and tabs are preserved. [Update and recovery](docs/INSTALL.md#update-or-recover) |
 
 ### First launch
@@ -111,8 +111,8 @@ IPSurf has no accounts, analytics or ads. [Security reports](SECURITY.md) · [Me
 | Device access | The installer creates a separate key per device. The Mac that installed the server can list, add and revoke devices. |
 | Remove | Run `sudo ip-browser-manage uninstall` on your server to remove the IPSurf services and the firewall openings they added. |
 
-Open **Server → Add a Server → Install on my server**. Use `root` or an SSH account with `sudo`. Choose a VPS with a stable
-public address for allowlists. [Shared installer](Server/install.sh) · [Installation guide](docs/INSTALL.md)
+Open **Server → Add a Server → My server** and enter the IP and password. If your provider gave you a different SSH username
+or port, open **Change username, port or name**. The first connection asks you to check the server fingerprint. [Shared installer](Server/install.sh) · [Installation guide](docs/INSTALL.md)
 
 ## Questions
 
