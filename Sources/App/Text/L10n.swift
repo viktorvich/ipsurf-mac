@@ -61,6 +61,7 @@ enum L10n {
             return L(websiteResponded ? "issue.noReplyButSites" : "issue.noReply", kinds.joined(separator: ", "))
         case .noAgreement: return L("issue.noAgreement")
         case .localGateway: return L("issue.localGateway")
+        case .zoneUnknown(let said): return L("issue.zoneUnknown", said)
         }
     }
 }

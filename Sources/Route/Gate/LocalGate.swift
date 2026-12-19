@@ -67,11 +67,10 @@ final class LocalGate {
         case wait, refuse
     }
 
-    /// The IP-echo hosts, and the time-zone services asked once per exit address (Region).
-    static let witnessHosts: Set<String> = [
+    /// The IP-echo hosts, and the location services asked once per exit address (Region).
+    static let witnessHosts: Set<String> = Set([
         "checkip.amazonaws.com:443", "api.ipify.org:443", "ipv4.icanhazip.com:443",
-        "ipapi.co:443", "ipwho.is:443", "api.ip.sb:443",
-    ]
+    ]).union(Region.services.map { $0.url.host! + ":443" })
 
     static let log = Logger(subsystem: Identifiers.route, category: "gate")
 
@@ -316,6 +315,9 @@ final class LocalGate {
         "Basic " + Data("\(user):\(password)".utf8).base64EncodedString()
     }
 
+    /// The doors a request can go through now (verified, not suspended), fastest first.
+    func verifiedPorts() -> [Int] { queue.sync { availableDoors } }
+
     /// The core behind the gate. Nil = no tunnel: every connection is refused locally. A new core
     /// starts with no verified door: pages wait for the witness.
     func setUpstream(_ running: XrayEngine.Running?) {
@@ -375,6 +377,31 @@ final class LocalGate {
     /// Recent site traffic distinguishes a silent check from a silent route.
     func heardWebsite(since: TimeInterval) -> Bool {
         queue.sync { siteReplies.values.contains { $0 >= since } }
+    }
+
+    /// The verified doors through which a site's bytes arrived since `since` (system uptime): a slow link
+    /// full of a download keeps them working while a witness round times out on it.
+    func carryingDoors(since: TimeInterval) -> [Int] {
+        queue.sync { verified.filter { (siteReplies[$0] ?? -.infinity) >= since } }
+    }
+
+    /// Withdraw every verified door except these, keeping their measured times.
+    func keepVerified(_ ports: Set<Int>) {
+        queue.async {
+            let kept = self.verified.filter { ports.contains($0) }.map { (port: $0, seconds: self.latency[$0] ?? 1) }
+            self.setVerified(kept)
+        }
+    }
+
+    /// Pages are exchanging bytes: a connection still choosing its door after the browser spoke, or bytes
+    /// either way in the last 5 s. A fresh core would end them, so a rebuild waits (regression test).
+    func pagesBusy() -> Bool {
+        queue.sync {
+            let now = ProcessInfo.processInfo.systemUptime
+            return bridges.values.contains { bridge in
+                !bridge.isWitness && (bridge.choosing || (bridge.admittedThrough && now - bridge.activeAt < 5))
+            }
+        }
     }
 
     func siteAnswered(on port: Int) {

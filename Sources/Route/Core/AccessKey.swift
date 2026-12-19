@@ -77,10 +77,10 @@ enum AccessKey {
         return ServerProfile(name: key.name ?? "", links: key.links, exitIPv4: key.exit, origin: .imported)
     }
 
-    static func kind(of link: String) -> String? {
-        if link.hasPrefix("hy2://") || link.hasPrefix("hysteria2://") { return "UDP" }
-        if link.hasPrefix("vless://") { return "TCP" }
-        return nil
+    /// HOP (Hysteria 2) and TUIC go over UDP; every other door (XHTTP, REALITY, TLS, gRPC, WebSocket, SS) over TCP.
+    static func kind(of link: String) -> String {
+        let scheme = link.prefix { $0 != ":" }.lowercased()
+        return ["hy2", "hysteria2", "hysteria", "tuic"].contains(scheme) ? "UDP" : "TCP"
     }
 
     /// The parts of a share link this check needs. Not URLComponents: a HOP link's port is a list

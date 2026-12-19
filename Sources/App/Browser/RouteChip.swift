@@ -9,7 +9,16 @@ struct RouteChip: Equatable {
 
     static func make(_ snapshot: RouteSnapshot, name: String, flag: String, time: (Date) -> String) -> RouteChip {
         let title = "\(flag) \(name)"
+        if snapshot.keyOnTrial, !snapshot.offline {
+            switch snapshot.status {
+            case .starting, .reconnecting:
+                return RouteChip(label: "\(title) · " + L("chip.tryingKey"), hint: L("chip.hint.tryingKey"), state: .checking)
+            default: break
+            }
+        }
         switch snapshot.status {
+        case .direct:
+            return RouteChip(label: "\(title) · " + L("chip.direct"), hint: L("chip.hint.direct"), state: .verified)
         case .verified(let ip):
             var hint = L("chip.hint.verified", ip)
             if let checked = snapshot.checkedAt { hint += "\n" + L("chip.hint.checked", time(checked), snapshot.proof) }

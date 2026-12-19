@@ -95,7 +95,9 @@ final class LaunchFlow: ObservableObject {
         step = .starting
         if let problem = await model.refresh() { throw problem }
         try await filter.ensureEnabled()
-        while model.profiles.isEmpty {
+        // The first start: a server first («Напрямую» is there, but IPSurf is for going out through a server); the
+        // person may open «Напрямую» from that step.
+        while model.serverProfiles.isEmpty, model.profile(chosen)?.direct != true {
             step = .addServer
             await pause()
         }
@@ -131,7 +133,7 @@ final class LaunchFlow: ObservableObject {
     /// Pages see the server's time zone from the first one: a new profile waits (15 s at most) for
     /// the first exit check, which tells it.
     private func confirmExit(_ id: UUID) async {
-        guard model.profile(id)?.zone == nil else { return }
+        guard let profile = model.profile(id), !profile.direct, profile.zone == nil else { return }
         step = .confirmingExit(model.profile(id).map(model.title) ?? "")
         skipExitWait = false
         for _ in 0..<60 {

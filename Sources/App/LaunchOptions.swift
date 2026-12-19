@@ -29,6 +29,14 @@ struct LaunchOptions {
 }
 
 enum Relaunch {
+    /// The environment the next instance starts with: this one's, without the TZ it set for its pages
+    /// (BrowserData.apply). `open` hands its environment to the app it opens, so the next instance
+    /// would take the last server's zone for this Mac's own - «Напрямую» showed Helsinki on a Mac in
+    /// Moscow after a switch from a Finnish server (18.12). The Mac's own zone comes from the system.
+    static func environment(from current: [String: String]) -> [String: String] {
+        current.filter { $0.key != "TZ" }
+    }
+
     /// Opens the app again once this process has gone - at most a minute later, else not at all.
     static func afterExit(arguments: [String]) {
         let script = """
@@ -39,6 +47,7 @@ enum Relaunch {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = ["-c", script, "relaunch", String(getpid()), Bundle.main.bundlePath] + arguments
+        process.environment = environment(from: ProcessInfo.processInfo.environment)
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice

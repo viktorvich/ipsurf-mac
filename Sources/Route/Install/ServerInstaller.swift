@@ -1,10 +1,12 @@
 import Crypto
 import Foundation
+import NIOSSH
 
-/// «Your own server in a few steps»: the person gives the address and root password of a fresh VPS;
-/// the service connects over SSH, runs its bundled installer (install.sh, the same server component
-/// as IPSurf for iPhone) and receives this Mac's keys. It adds its own ed25519 key for later
-/// management (more devices, revoking one), so the password is used once and never stored.
+/// «Your own server in a few steps»: the person gives the address and root password of a fresh VPS (or logs in
+/// with an SSH key: their own, or this Mac's added at the hoster); the service connects over SSH, runs its bundled
+/// installer (install.sh, the same server component as IPSurf for iPhone and Android) and receives this Mac's keys.
+/// It adds its own ed25519 key for later management (more devices, revoking one), so the password or the person's
+/// key is used once and never stored.
 final class ServerInstaller {
     private let script: Data
     private let store: ProfileStore
@@ -33,7 +35,8 @@ final class ServerInstaller {
     func install(_ request: InstallRequest, progress: @escaping Progress) async throws -> (profile: ServerProfile, warnings: [InstallProgress.Kind]) {
         guard !script.isEmpty else { throw InstallProblem(code: "other", detail: "install.sh is missing", host: request.host) }
         let report: Progress = { kind in DispatchQueue.main.async { progress(kind) } }
-        let managed = await MainActor.run { store.profiles.compactMap(\.management) }
+        let managed = await MainActor.run { store.servers.compactMap(\.management) }
+        let login = try Self.login(request)
         let pinned =
             request.trustedHostKey
             ?? managed.first { $0.host == request.host && $0.port == request.port && !$0.hostKey.isEmpty }?.hostKey
@@ -41,8 +44,7 @@ final class ServerInstaller {
         let device = Self.deviceName()
         report(.connecting(host: request.host))
         let ssh = try await connectWithRetry(
-            host: request.host, port: request.port, user: request.user, auth: .password(request.password),
-            pinned: pinned, progress: report)
+            host: request.host, port: request.port, user: request.user, auth: login, pinned: pinned, progress: report)
         defer { ssh.close() }
         var result: [String: Any]?
         var problem: InstallProblem?
@@ -51,6 +53,10 @@ final class ServerInstaller {
         var sudoNeedsPassword = false
         if request.user != "root" {
             do { try await ssh.run("sudo -n true", timeout: 30) } catch { sudoNeedsPassword = true }
+            // A key login has no password for sudo to take.
+            if sudoNeedsPassword, request.password.isEmpty {
+                throw InstallProblem(code: "sudo_none", detail: "", host: request.host)
+            }
         }
         // The script goes to a private file of the login user first, then runs as root from that
         // file: the server keeps a root-owned copy behind its management command, and a sudo
@@ -111,6 +117,20 @@ final class ServerInstaller {
         return (profile, warnings)
     }
 
+    /// How the person logs in: the password, this Mac's own key (added at the hoster), or their own key file.
+    private static func login(_ request: InstallRequest) throws -> SSHExec.Auth {
+        switch request.login ?? .password {
+        case .password: return .password(request.password)
+        case .device: return .key(NIOSSHPrivateKey(ed25519Key: try DeviceIdentity.signingKey()))
+        case .key:
+            do {
+                return .key(try Kit.sshKey(request.keyText ?? "", passphrase: request.passphrase ?? "").key)
+            } catch let problem as Notice {
+                throw InstallProblem(code: problem.key.replacingOccurrences(of: ".", with: "_"), detail: "", host: request.host)
+            }
+        }
+    }
+
     /// A fresh VPS is brute-forced by bots from its first minute; OpenSSH then drops new
     /// connections at random (MaxStartups 10:30:100). Retry a dropped or silent connection twice
     /// before telling the person about a network problem; never retry a refused password (that
@@ -128,6 +148,7 @@ final class ServerInstaller {
             } catch {
                 ssh.close()
                 let problem = InstallProblem.ssh(error, session: ssh)
+                    .throughGuessingProtection(port: port, knownServer: pinned != nil)
                 last = problem
                 guard ["reset", "server_closed", "timeout"].contains(problem.code), attempt < 3 else { throw problem }
                 progress(.retrying(attempt: attempt + 1))
@@ -164,7 +185,7 @@ final class ServerInstaller {
         let ssh: SSHExec
         do {
             ssh = try await connectWithRetry(
-                host: m.host, port: m.port, user: m.user, auth: .key(key), pinned: m.hostKey.isEmpty ? nil : m.hostKey,
+                host: m.host, port: m.port, user: m.user, auth: .key(NIOSSHPrivateKey(ed25519Key: key)), pinned: m.hostKey.isEmpty ? nil : m.hostKey,
                 progress: { _ in })
         } catch let problem as InstallProblem where problem.code == "auth" {
             // The server no longer knows this Mac's key (reinstalled or cleaned up).

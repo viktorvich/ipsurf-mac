@@ -1,5 +1,7 @@
 # Leaks — what was measured, and what was not
 
+These measurements describe server profiles and the builds named below. The Direct profile uses the device connection. A test of one page cannot cover every worker context or every network transition.
+
 IPSurf for Mac promises one thing about the network: what a website opened in it can learn about where you are comes from
 your server, and the browser's traffic leaves the Mac only for that server. This page says how that was measured, what came
 out, and what is still open.
@@ -22,6 +24,7 @@ out, and what is still open.
 |---|---|---|
 | Packets from the browser's processes off loopback | — | none; only the route service sent packets, and only to the two entry addresses in the server's key |
 | DNS lookups of visited sites | sent to the local router's resolver | none: the capture has no lookup attributed to IPSurf and none for the visited sites before Safari was opened; the test sites saw only resolvers in the server's country |
+| Website DNS | Server profiles | The server resolves site names. Its operator’s resolver may forward requests to an upstream service in a different country. Direct uses the device network. |
 | HTTPS | the Mac's own address | the server's address |
 | WebRTC¹ | `srflx` candidates carrying the Mac's address, STUN datagrams straight from the Mac | 0 candidates in the page, a markup frame, a script-created frame, `srcdoc`, sandboxed, `data:` and `blob:` frames; no STUN datagram |
 | WebTransport | QUIC packets straight from the Mac to the test endpoint | not available to the page; no packet |
@@ -63,7 +66,7 @@ Measured on development builds of the same engine, with a page open (the first t
 | The network interface goes down, then up | «no network», the page waits, then loads through the server after a fresh exit check | none |
 | The filter's process is killed (notarized 0.2.0 build) | the browser closes within half a second and says why; «Try again» brings back the tabs | none |
 | The exit address is not the profile's | websites stay closed until you accept the new address | — |
-| The server's routes change or it gets a second address | nothing changes for websites: both server parts send only from the source recorded at the first install, and since 0.2.3 the kernel holds the same line for everything they open, their DNS over HTTPS included; Hysteria is bound to the same address and its answers return from the address and hop port the client called (since 0.2.5; before, an answer could leave from the default route's address and silence the UDP way); the rules are replaced in one transaction and the tunnels need them; a rebuild (a device added or revoked) never picks another address (`decide_source`, `write_nft` in Server/install.sh) | — |
+| The server's routes change or it gets a second address | nothing changes for websites: both server parts send only from the source recorded at the first install, and since 0.2.3 the kernel holds the same line for everything they open, including optional DoH; website names are resolved by the host’s resolver by default (DNS mode `system`), or with `install --dns local` by the server’s own recursive resolver from that source; Hysteria is bound to the same address and its answers return from the address and hop port the client called (since 0.2.5; before, an answer could leave from the default route's address and silence the UDP way); the rules are replaced in one transaction and the tunnels need them; a rebuild (a device added or revoked) never picks another address (`decide_source`, `write_nft` in Server/install.sh) | — |
 | The exit check stays unanswered for 20 s (a stuck session after a cut path) | websites wait, a fresh core replaces the old one; the same tab loads once the exit is seen again (0.2.3) | — |
 | One connection kind is blocked (UDP or TCP) | pages continue through the other kind of the same server | — |
 

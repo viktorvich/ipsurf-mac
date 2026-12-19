@@ -22,14 +22,19 @@ final class ServerMenu: NSObject {
         menu.autoenablesItems = false
         target.addStatus(to: menu)
         menu.addItem(.separator())
-        for profile in browser.model.profiles {
+        // The profiles: «Напрямую» first, then those going out through a server.
+        let profiles = browser.model.profiles.filter(\.direct) + browser.model.serverProfiles
+        for profile in profiles {
             let item = target.item(
-                "\(L10n.flag(profile.country)) \(browser.model.title(profile))", #selector(use(_:)))
+                "\(browser.model.flag(profile)) \(browser.model.title(profile))", #selector(use(_:)))
             item.representedObject = profile.id
             item.state = profile.id == browser.session.profile ? .on : .off
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        if browser.profile?.direct == false {
+            menu.addItem(target.item(L("menu.changeServer"), #selector(changeServer)))
+        }
         menu.addItem(target.item(L("menu.addServer"), #selector(add)))
         menu.addItem(target.item(L("menu.servers"), #selector(servers)))
         menu.addItem(.separator())
@@ -42,7 +47,9 @@ final class ServerMenu: NSObject {
     private func addStatus(to menu: NSMenu) {
         let snapshot = browser.model.snapshot
         var lines = [browser.profileName]
+        if let country = browser.profile.flatMap(browser.model.countryLine) { lines.append(country) }
         switch snapshot.status {
+        case .direct: lines.append(L("menu.status.direct"))
         case .verified(let ip): lines.append(L("menu.status.verified", ip))
         case .starting: lines.append(L("chip.hint.waiting"))
         case .reconnecting(let issue):
@@ -54,16 +61,20 @@ final class ServerMenu: NSObject {
         case .failed(let notice): lines.append(notice.text)
         case .idle: lines.append(L("chip.noServer"))
         }
+        let measured = lines.count
         if !snapshot.proof.isEmpty { lines.append(snapshot.proof) }
-        for line in lines where !line.isEmpty {
+        // What the profile is, where sites see it and why it waits: read as text, not as a greyed-out command (review
+        // regression test: 2.2:1 against 8.9:1 of the copy command). Only the measured times stay secondary.
+        for (n, line) in lines.enumerated() where !line.isEmpty {
             let item = NSMenuItem(title: line, action: nil, keyEquivalent: "")
             item.attributedTitle = NSAttributedString(
                 string: Self.wrapped(line),
-                attributes: [.font: NSFont.menuFont(ofSize: 0), .foregroundColor: NSColor.secondaryLabelColor])
+                attributes: [.font: NSFont.menuFont(ofSize: 0),
+                             .foregroundColor: n < measured ? NSColor.labelColor : NSColor.secondaryLabelColor])
             item.isEnabled = false
             menu.addItem(item)
         }
-        if let ip = snapshot.admittedExit ?? browser.profile?.exitIPv4 {
+        if browser.profile?.direct != true, let ip = snapshot.admittedExit ?? browser.profile?.exitIPv4 {
             let copy = item(L("menu.copyExit", ip), #selector(copyExit(_:)))
             copy.representedObject = ip
             menu.addItem(copy)
@@ -102,6 +113,7 @@ final class ServerMenu: NSObject {
     }
 
     @objc private func add() { browser.showAdd(key: "") }
+    @objc private func changeServer() { browser.showServerPicker() }
     @objc private func servers() { browser.showServers() }
     @objc private func check() { browser.checkRoute() }
     @objc private func leakTest() { browser.openLeakTest() }

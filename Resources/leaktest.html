@@ -28,7 +28,11 @@
 <script>
 // The page runs inside the browser. Its network requests are the STUN attempts (which must find
 // nothing) and the address services (through the server, like any website).
-const FACTS = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+// The app puts the facts of the moment the page loads in place of the marker; the address keeps the ones it was
+// opened with, so a restored or reloaded test would otherwise compare with a server the profile no longer has.
+const SERVED = /*IPSURF_FACTS*/"";
+if (SERVED && location.hash.slice(1) !== SERVED) history.replaceState(null, '', '#' + SERVED);
+const FACTS = Object.fromEntries(new URLSearchParams(SERVED || location.hash.slice(1)));
 const R = window.__leaktest = { contexts: {}, candidates: [], rtc: {}, errors: [], done: false, facts: FACTS };
 const RU = FACTS.lang === 'ru';
 const T = (en, ru) => (RU ? ru : en);
@@ -284,7 +288,9 @@ function sameZone(first, second) {
 // verdict:begin - the page's judgement; Tests/LeakTestVerdictTests.swift runs this block as it is.
 // Green only when every measurement answered: silence, an error or a timeout is «not measured», never «no leak».
 function verdictOf(R, FACTS) {
-  const expected = FACTS.exit || null;
+  // «Напрямую» (direct): no server, so the address and the clock seen are this Mac's own; the walls stay measured.
+  const direct = FACTS.direct === '1';
+  const expected = direct ? null : (FACTS.exit || null);
   // The server's zone comes from the app's GeoIP look-up of the exit; unknown, the clock cannot be compared.
   const zone = FACTS.zone || null;
   const winter = Date.UTC(2026, 0, 15, 12);
@@ -313,8 +319,8 @@ function verdictOf(R, FACTS) {
   // Two services that saw two different addresses are two ways out, whatever the profile expects.
   const split = !!(v4 && v64 && v64 !== v4);
   // Without the profile's own address nothing proves that the address seen is the server's.
-  const addressState = !v4 ? 'unknown' : (expected && v4 !== expected ? 'bad' : (expected ? 'ok' : 'unknown'));
-  const ipv6State = !v64 ? 'unknown' : (v64.includes(':') || split || (expected && v64 !== expected) ? 'bad' : 'ok');
+  const addressState = !v4 ? 'unknown' : direct ? 'ok' : (expected && v4 !== expected ? 'bad' : (expected ? 'ok' : 'unknown'));
+  const ipv6State = !v64 ? 'unknown' : direct ? 'ok' : (v64.includes(':') || split || (expected && v64 !== expected) ? 'bad' : 'ok');
   const clockState = wrongClock.length ? 'bad' : (zone === null || missing.length || noClock.length ? 'unknown' : 'ok');
   // Only «permission denied» (code 1) is a refusal; a timeout (3) or «unavailable» (2) measured nothing.
   const geoState = R.geolocation === 'allowed' ? 'bad' : (R.geolocation === 'denied 1' ? 'ok' : 'unknown');
@@ -323,7 +329,7 @@ function verdictOf(R, FACTS) {
   const states = [addressState, ipv6State, rtcState, clockState, geoState, ownData];
   const failed = leaks.length > 0 || states.includes('bad');
   const incomplete = states.some(state => state !== 'ok');
-  return { failed, incomplete, expected, address: v4, address64: v64, zone, wrongClock, noClock, missing,
+  return { direct, failed, incomplete, expected, address: v4, address64: v64, zone, wrongClock, noClock, missing,
     candidates: R.candidates.length, leaks, noRtc, geolocation: R.geolocation, ownData,
     addressState, ipv6State, rtcState, clockState, geoState };
 }
@@ -332,7 +338,7 @@ function verdictOf(R, FACTS) {
 setTimeout(() => {
   const v = verdictOf(R, FACTS);
   R.verdict = Object.assign({}, v, { leaks: v.leaks.length });
-  const { failed, incomplete, expected, zone, wrongClock, noClock, missing, leaks, noRtc, ownData,
+  const { direct, failed, incomplete, expected, zone, wrongClock, noClock, missing, leaks, noRtc, ownData,
     addressState, ipv6State, rtcState, clockState, geoState } = v;
   const v4 = v.address, v64 = v.address64;
 
@@ -343,17 +349,21 @@ setTimeout(() => {
     : incomplete ? line('open', '<b>' + T('Not everything could be measured', 'Измерено не всё') + '</b>')
       : line('ok', '<b>' + T('No leak found by this page', 'Эта страница утечек не нашла') + '</b>');
   html += '<h2>' + T('Measured here', 'Измерено здесь') + '</h2>';
-  html += addressState === 'ok' ? line('ok', T('Websites see ', 'Сайты видят ') + '<b>' + escape(v4) + '</b>' + T(' — the server of this profile', ' — сервер этого профиля'))
+  html += direct && v4 ? line('ok', T('«Direct»: websites see this Mac’s own address, ', '«Напрямую»: сайты видят собственный адрес этого Mac, ') + '<b>' + escape(v4) + '</b>')
+    : addressState === 'ok' ? line('ok', T('Websites see ', 'Сайты видят ') + '<b>' + escape(v4) + '</b>' + T(' — the server of this profile', ' — сервер этого профиля'))
     : addressState === 'bad' ? line('bad', T('Websites see ', 'Сайты видят ') + escape(v4) + T(' instead of ', ' вместо ') + escape(expected))
       : !v4 ? line('unknown', T('The address service did not answer', 'Служба адреса не ответила'))
         : line('unknown', T('Websites see ', 'Сайты видят ') + escape(v4) + T(', but the profile names no address to compare', ', но профиль не называет адреса для сверки'));
-  html += ipv6State === 'ok' ? line('ok', T('No IPv6 way around the server', 'Мимо сервера по IPv6 ничего не вышло'))
+  html += direct && v64 ? line('ok', v64 !== v4 ? T('Websites also see this Mac’s second address, ', 'Сайты видят и второй адрес этого Mac, ') + escape(v64)
+      : T('Websites see no second address of this Mac', 'Второго адреса этого Mac сайты не видят'))
+    : ipv6State === 'ok' ? line('ok', T('No IPv6 way around the server', 'Мимо сервера по IPv6 ничего не вышло'))
     : ipv6State === 'bad' ? line('bad', T('An IPv6 (or second) address is visible: ', 'Виден IPv6 (или второй) адрес: ') + escape(v64))
       : line('unknown', T('The IPv4/IPv6 address service did not answer', 'Служба адреса IPv4/IPv6 не ответила'));
   html += rtcState === 'ok' ? line('ok', T('WebRTC reveals no address in the page and its frames (candidates: ', 'WebRTC не выдаёт адресов на странице и во фреймах (кандидатов: ') + R.candidates.length + ')')
     : rtcState === 'bad' ? line('bad', T('WebRTC reveals addresses: ', 'WebRTC выдаёт адреса: ') + escape(leaks.join(' | ')))
       : line('unknown', T('WebRTC was not measured in: ', 'WebRTC не измерен в: ') + escape(noRtc.join(', ')));
-  html += clockState === 'ok' ? line('ok', T('Every frame and worker shows the clock of the server, ', 'Все фреймы и воркер показывают часы сервера, ') + escape(zone))
+  html += clockState === 'ok' ? line('ok', (direct ? T('Every frame and worker shows this Mac’s clock, ', 'Все фреймы и воркер показывают часы этого Mac, ')
+      : T('Every frame and worker shows the clock of the server, ', 'Все фреймы и воркер показывают часы сервера, ')) + escape(zone))
     : clockState === 'bad' ? line('bad', T('A different clock in: ', 'Другие часы в: ') + escape(wrongClock.join(', ')))
       : zone === null ? line('unknown', T('The server\'s time zone is not known yet: the clock was not compared', 'Часовой пояс сервера ещё не известен: часы не сверены'))
         : line('unknown', T('No clock reading from: ', 'Нет показаний часов: ') + escape(missing.concat(noClock).join(', ')));
@@ -366,7 +376,8 @@ setTimeout(() => {
   html += '<h2>' + T('Checked from outside', 'Проверяется снаружи') + '</h2>';
   html += '<div class="row">' + T('DNS, WebTransport and passkey requests are visible only to a server on the other side: ', 'DNS, WebTransport и запросы ключей доступа видны только серверу на другой стороне: ') +
     '<a href="https://leaks.psylo.app">leaks.psylo.app</a>, <a href="https://www.dnsleaktest.com">dnsleaktest.com</a>. ' +
-    T('Every DNS server they name should belong to the country or network of your server.', 'Все названные ими DNS-серверы должны быть в стране или сети вашего сервера.') + '</div>';
+    (direct ? T('In «Direct» they are the resolvers of this Mac’s own way.', 'В «Напрямую» это DNS-серверы собственного пути Mac.')
+      : T('Every DNS server they name should belong to the country or network of your server.', 'Все названные ими DNS-серверы должны быть в стране или сети вашего сервера.')) + '</div>';
   html += '<div class="row">' + T('Language of this browser: ', 'Язык браузера: ') + escape(navigator.languages.join(', ')) +
     T(' — it follows this Mac and says which language you read, not where you are.', ' — он как у этого Mac и говорит, на каком языке вы читаете, а не где вы.') + '</div>';
 

@@ -2,6 +2,24 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.2.24 · build 47
+
+The leak test now uses the server and time zone of the active profile at page load. Restoring a tab after a server change no longer compares with the previous server. The signed package uses the H.264 and AAC codec build.
+
+## 0.2.23
+
+- In-app updates verify the feed signature, package SHA-256 and Developer ID. The installer asks for confirmation.
+- Connections leading to an unrelated server are excluded when a key contains multiple endpoints.
+
+## 0.2.20–0.2.22
+
+- Clarified the Direct profile’s address and clock. Improved country and status display, subscription refresh and the server catalog.
+
+## 0.2.16–0.2.19
+
+- Separate profiles and servers. Switch servers while keeping website data. Import subscriptions, manage SSH keys and use Direct.
+- Fixed migration of existing profiles to the new library. Updated server setup and connection diagnostics.
+
 ## 0.2.15
 
 - Server setup starts with the IP address and password. SSH overrides are optional, and keys and QR codes have their own entry point.

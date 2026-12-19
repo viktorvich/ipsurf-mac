@@ -5,18 +5,15 @@
 IPSurf for Mac requires macOS 15 or later on Apple silicon and uses your own server. If another person already runs IPSurf on
 their server, ask for a device access key. You can also install the server part on your own VPS from the app.
 
-## Build and verify
+## Download and verify
 
-Get the source archive from [GitHub Releases](https://github.com/viktorvich/ipsurf-mac/releases). Follow
-[Build from source](../README.md#build-from-source) to sign, notarize and package your own copy. The build guide describes
-the codec settings. When the package is ready, run these checks from its directory:
+[Download the signed package](https://ipsurf.org/download/ipsurf-mac-0.2.24.pkg) and check it before installation. If you want to make your own package, see [Build from source](../README.md#build-from-source).
 
 ```sh
-shasum -a 256 IPSurf.pkg
-spctl --assess --verbose=2 --type install IPSurf.pkg
+cd ~/Downloads
+echo "8ac845174d885c4e1025ebbb97baac76324f1166ba348459b75bbf8213dcf78d  ipsurf-mac-0.2.24.pkg" | shasum -a 256 -c -
+spctl --assess --verbose=2 --type install ipsurf-mac-0.2.24.pkg
 ```
-
-Record the SHA-256 of your package. Gatekeeper should report `accepted` and `source=Notarized Developer ID`.
 
 ## First launch
 

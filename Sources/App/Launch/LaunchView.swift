@@ -40,6 +40,15 @@ struct LaunchView: View {
                 cancel: nil
             )
             .id(flow.offeredKey)
+            if let direct = model.direct {
+                Divider()
+                HStack {
+                    Text(L("launch.direct.detail")).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(L("launch.direct")) { flow.choose(direct.id) }
+                }
+            }
         case .opening(let name):
             ProgressRow(text: L("launch.opening", name))
             Text(L("launch.opening.detail")).font(.callout).foregroundStyle(.secondary)

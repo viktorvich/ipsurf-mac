@@ -21,6 +21,8 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
     /// Arguments of the instance that follows this one, once it has quit.
     private var next: [String]?
     private var observers: [NSObjectProtocol] = []
+    /// What the leak test compares with now; the engine reads it off the main thread each time the page loads.
+    private let leakFacts = LeakTestFacts()
 
     init(model: AppModel, session: BrowserSession, pendingKeys: [String], pendingPages: [URL]) {
         self.model = model
@@ -32,6 +34,8 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
     }
 
     var profile: ProfileSummary? { model.profile(session.profile) }
+    /// Pages see the exit's time zone; «Напрямую» goes this Mac's own way and keeps its own clock.
+    private var wantedZone: String? { profile?.direct == true ? systemZone.identifier : profile?.zone }
     var profileName: String { profile.map(model.title) ?? L("profile.unnamed") }
 
     func run(argc: Int32, argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) {
@@ -42,7 +46,7 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
             Ask.tell(L("engine.data"), error.localizedDescription)
             return
         }
-        zone = profile?.zone
+        zone = wantedZone
         BrowserData.apply(zone: zone)
         let settings = IPSEngineSettings()
         settings.dataDirectory = directory.path
@@ -58,6 +62,9 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
             language: L10n.isRussian ? "ru" : "en", title: L("start.title"), favourites: L("start.favourites"),
             recent: L("start.recent"))
         settings.startPage = { startPage.html(words) }
+        leakFacts.set(leakTestQuery())
+        let facts = leakFacts
+        settings.leakTestFacts = { facts.current }
         let engine = IPSEngine(settings: settings, delegate: self)
         self.engine = engine
         connect()
@@ -82,7 +89,24 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
         model.onSnapshot = { [weak self] snapshot in self?.apply(snapshot) }
         model.onProfiles = { [weak self] in self?.profilesChanged() }
         model.onFilterLost = { [weak self] in self?.protectionLost() }
+        model.onKeyTrialFailed = { [weak self] failure in self?.keyTrialFailed(failure) }
+        model.onUpdate = { [weak self] status in self?.updateChanged(status) }
         model.route.onInterruption = { [weak self] in self?.serviceInterrupted() }
+    }
+
+    /// The new key did not reach its exit and the saved access goes on; the person may replace it anyway.
+    private func keyTrialFailed(_ failure: KeyTrialFailure) {
+        let name = model.profile(failure.profile).map(model.title) ?? ""
+        let model = self.model
+        Task { @MainActor in
+            let replace = await Ask.confirm(
+                L("key.trial.failed.title"), L("key.trial.failed.detail", failure.seconds, name),
+                action: L("key.replaceAnyway"), destructive: true)
+            guard replace else { return }
+            model.route.send(.replaceKey(failure.profile)) { reply in
+                if case .failed(let notice) = reply { Ask.tell(notice.text, "") }
+            }
+        }
     }
 
     // MARK: engine
@@ -133,12 +157,16 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
     // MARK: route
 
     private func apply(_ snapshot: RouteSnapshot) {
+        leakFacts.set(leakTestQuery())
         guard let engine else { return }
         let chip = RouteChip.make(
-            snapshot, name: profileName, flag: L10n.flag(profile?.country), time: format)
+            snapshot, name: profileName, flag: model.flag(profile), time: format)
         engine.showRoute(chip.label, hint: chip.hint, state: chip.state)
         let open: Bool
-        if case .verified = snapshot.status { open = true } else { open = false }
+        switch snapshot.status {
+        case .verified, .direct: open = true
+        default: open = false
+        }
         if open, !wasOpen { engine.reloadFailedPages() }
         wasOpen = open
     }
@@ -155,7 +183,7 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
     /// The zone follows the profile's exit address: a new address whose zone is not known yet gives UTC
     /// (and the leak test no zone to compare), never the previous address's clock.
     private func profilesChanged() {
-        let new = profile?.zone
+        let new = wantedZone
         if new != zone {
             zone = new
             BrowserData.apply(zone: new)
@@ -270,7 +298,7 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
             }
             // The running browser's data goes once it has quit.
             var arguments = ["--forget=\(profile.id.uuidString)"]
-            if let other = self.model.profiles.first(where: { $0.id != profile.id }) {
+            if let other = self.model.serverProfiles.first(where: { $0.id != profile.id }) ?? self.model.direct {
                 arguments.append("--profile=\(other.id.uuidString)")
             }
             self.sheets.dismiss()
@@ -290,19 +318,67 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
     }
 
     func showServers() { showServers(.list) }
-    func showAdd(key: String) { showServers(.add(key: key)) }
+    /// Choose another server for the running profile.
+    func showServerPicker() {
+        guard let profile, !profile.direct else { return }
+        showServers(.picker(profile))
+    }
+    func showAdd(key: String) { showServers(.add(key: key, keyFirst: true)) }
     func showLog() { showServers(.log) }
 
+    // MARK: IPSurf's own update
+
+    /// «Доступно обновление» shows itself once per new version, when no other sheet is open; the menu has it always.
+    private func updateChanged(_ status: UpdateStatus) {
+        guard let offer = status.offer, !sheets.isShowing, engine?.hasWindows == true else { return }
+        let shown = "updateShown"
+        guard UserDefaults.standard.string(forKey: shown) != offer.version else { return }
+        UserDefaults.standard.set(offer.version, forKey: shown)
+        showUpdate()
+    }
+
+    func showUpdate() {
+        sheets.show { close in
+            UpdateView(model: model, install: { [weak self] in self?.installUpdate() }, close: close)
+        }
+    }
+
+    /// The checked package to macOS's installer (an administrator's password, macOS's own dialog), then this IPSurf
+    /// quits; the new one opens by itself.
+    private func installUpdate() {
+        guard let offer = model.update.offer, let package = model.update.package else { return }
+        Task { @MainActor in
+            if let notice = UpdateInstaller.start(package: package, sha256: offer.sha256, version: offer.version) {
+        if notice.key != "update.cancelled" {
+                    let detail = notice.detail.isEmpty ? notice.text : notice.text + "\n\n" + notice.detail
+                    _ = await Ask.confirm(L("update.installFailed.title"), detail, action: L("update.retryLater"))
+                }
+                return
+            }
+            sheets.dismiss()
+            next = nil
+            quit()
+        }
+    }
+
     func openLeakTest() {
+        leakFacts.set(leakTestQuery())
+        engine?.openPage("ipsurf://leaktest/#" + leakFacts.current)
+    }
+
+    /// The leak test's facts: the profile's exit and zone as they are now.
+    private func leakTestQuery() -> String {
         var facts = URLComponents()
         facts.queryItems = [
             URLQueryItem(name: "exit", value: profile?.exitIPv4 ?? model.snapshot.admittedExit ?? ""),
+            // «Напрямую» has no server: the page tells this Mac's own address and clock instead of comparing them.
+            URLQueryItem(name: "direct", value: profile?.direct == true ? "1" : ""),
             URLQueryItem(name: "zone", value: zone ?? ""),
             URLQueryItem(name: "lang", value: L10n.isRussian ? "ru" : "en"),
             URLQueryItem(name: "profile", value: String(session.profile.uuidString.prefix(8))),
             URLQueryItem(name: "pname", value: profileName),
         ]
-        engine?.openPage("ipsurf://leaktest/#" + (facts.percentEncodedQuery ?? ""))
+        return facts.percentEncodedQuery ?? ""
     }
 
     /// Removing the filter happens after the browser has quit, in the instance that follows. Where that breaks
@@ -319,4 +395,12 @@ final class BrowserCoordinator: NSObject, IPSEngineDelegate {
             restart(with: arguments)
         }
     }
+}
+
+/// The leak test's facts behind a lock: set on the main thread, read by the engine's page server on its own.
+final class LeakTestFacts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var query = ""
+    var current: String { lock.withLock { query } }
+    func set(_ new: String) { lock.withLock { query = new } }
 }

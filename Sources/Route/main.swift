@@ -24,7 +24,7 @@ let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .u
 let heading = "IPSurf for Mac \(version) · Xray \(XrayEngine.version) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"
 let script = Bundle.main.url(forResource: "install", withExtension: "sh").flatMap { try? Data(contentsOf: $0) } ?? Data()
 let service = RouteService(
-    store: ProfileStore(vault: KeychainVault()), region: Region(),
+    store: ProfileStore.keychain(), region: Region(),
     log: ConnectionLog(file: support.appendingPathComponent("connection-log.json"), heading: heading),
     installScript: script)
 let delegate = RouteListener(service)

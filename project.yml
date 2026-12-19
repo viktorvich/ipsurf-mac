@@ -183,6 +183,7 @@ targets:
       - Sources/Shared
       - Sources/Filter/FilterPolicy.swift
       - Sources/App/Browser/StartPage.swift
+      - Sources/App/LaunchOptions.swift
       - Sources/App/Protection/FilterConfiguration.swift
       - Sources/App/Protection/FilterImpact.swift
       - Sources/App/Protection/FilterProbe.swift

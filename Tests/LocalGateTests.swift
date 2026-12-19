@@ -5,7 +5,7 @@ import XCTest
 /// once, before it reached anything, and then behaves as told: stays silent (UDP lost on the way to
 /// the server), closes, or answers as a site would.
 private final class FakeDoor {
-    enum Behaviour { case silent, closes, answers, closesFirstThenAnswers }
+    enum Behaviour { case silent, closes, answers, answersLate, closesFirstThenAnswers }
 
     private let behaviour: Behaviour
     private let queue = DispatchQueue(label: "test.door")
@@ -76,6 +76,10 @@ private final class FakeDoor {
         case .silent: break
         case .closes: connection.cancel()
         case .answers: connection.send(content: Data("ANSWER:".utf8) + data, completion: .idempotent)
+        case .answersLate:
+            queue.asyncAfter(deadline: .now() + 1.5) {
+                connection.send(content: Data("ANSWER:".utf8) + data, completion: .idempotent)
+            }
         case .closesFirstThenAnswers:
             served += 1
             if served == 1 {
@@ -262,6 +266,47 @@ final class LocalGateTests: XCTestCase {
         XCTAssertNil(leaked)
         XCTAssertEqual(udp.received, first)
         XCTAssertEqual(tcp.received, first + next)
+    }
+
+    /// A re-check that keeps one door withdraws the other while the site has answered through neither:
+    /// the try through the door that stays goes on (regression test).
+    func testWithdrawnDoorLeavesTheTryThroughTheDoorThatStays() async throws {
+        let (silent, late) = try await core([(.silent, 0.5), (.answersLate, 1.0)]).pair
+        let (client, head) = await connect()
+        defer { client.close() }
+        XCTAssertTrue(head.hasPrefix("HTTP/1.1 200"), head)
+        let hello = Data([0x16, 0x03, 0x01, 0x00, 0x04, 1, 2, 3, 4])
+        client.send(hello)
+        for _ in 0..<40 where late.received.isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
+        XCTAssertEqual(late.received, hello, "the second door got the ClientHello after the first one's patience")
+        XCTAssertEqual(silent.received, hello)
+        gate.setVerified([(late.port, 1.0)])
+        let answer = await client.receiveAnswer(to: hello, within: 4)
+        XCTAssertEqual(answer, Data("ANSWER:".utf8) + hello)
+    }
+
+    /// A witness round that timed out on a busy link must not take away the door that carried the site
+    /// meanwhile; and a rebuild waits while bytes flow (regression test).
+    func testCarryingDoorIsKnownAndKeptAndPagesQuietAfterFiveSeconds() async throws {
+        let (first, second) = try await core([(.answers, 0.5), (.answers, 1.0)]).pair
+        let since = ProcessInfo.processInfo.systemUptime
+        let ping = Data("GET /a HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8)
+        let (client, _) = await connect("example.com:80")
+        defer { client.close() }
+        client.send(ping)
+        let reply = await client.receiveAnswer(to: ping, within: 3)
+        XCTAssertNotNil(reply)
+        XCTAssertEqual(gate.carryingDoors(since: since), [first.port])
+        XCTAssertEqual(gate.carryingDoors(since: ProcessInfo.processInfo.systemUptime + 1), [])
+        XCTAssertTrue(gate.pagesBusy())
+        gate.keepVerified([first.port])
+        let more = Data("GET /b HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8)
+        client.send(more)
+        let after = await client.receiveAnswer(to: more, within: 3)
+        XCTAssertEqual(after, Data("ANSWER:".utf8) + more)
+        XCTAssertTrue(second.received.isEmpty)
+        try await Task.sleep(nanoseconds: 5_500_000_000)
+        XCTAssertFalse(gate.pagesBusy())
     }
 
     /// UDP lost on the way, so the first door says «200» and then nothing.

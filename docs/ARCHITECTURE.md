@@ -1,5 +1,7 @@
 # Architecture
 
+The routing description below applies to a server profile. The Direct profile uses the device connection. Profiles keep their own website data when switching servers. See [the current release guide](../README.md).
+
 ## One route
 
 ```
@@ -50,7 +52,7 @@ whoever claims them. XPC peers check each other's signatures in both directions.
 
 ## Profiles
 
-One server = one profile = one browser of its own: cookies, site data, tabs, bookmarks, history, permissions and downloads
+Profiles reference a server or use Direct = one browser of its own: cookies, site data, tabs, bookmarks, history, permissions and downloads
 list live in `~/Library/Application Support/IPSurf for Mac/Profiles/<id>`. Switching a server restarts the browser into that
 folder, with the server's time zone in `TZ`, so every window, frame and worker shows the server's clock. Removing a server
 deletes its folder.
@@ -120,7 +122,8 @@ same filter is declined. The step from 0.1 to 0.2 replaces it once.
 
 ## Server
 
-Mac and iPhone ship the same `Server/install.sh` and use the same `ipbrowser://…` access keys. The installer uses
+Mac and iPhone ship `Server/install.sh` with the same server behaviour (as of 16.12.2026 the two copies still differ in
+download diagnostics and message texts) and use the same `ipbrowser://…` access keys. The installer uses
 Hysteria 2 (Salamander, UDP 443 with port hopping) and Xray-core VLESS Encryption over XHTTP on TCP 443 behind a small
 website with its own certificate when the provider allows one. It verifies the checksums of the official releases.
 Each device has its own key and must have a unique device name. The app's SSH key runs the server's management command.
@@ -130,8 +133,12 @@ The installer pins the local source in `/etc/ip-browser/src`. A public exit addr
 including when updating a server with a stale pin. Otherwise the installer keeps the saved source. If no pin exists, it
 uses the previous Hysteria bind address when available or takes the source of the current route once. Both transports
 bind outbound connections to the pin (`bindIPv4` in Hysteria and `sendThrough` in Xray). An nftables rule rewrites other
-new connections of their service user to the same source, including DNS over HTTPS. The upstream provider controls any
-NAT beyond the server. The app periodically verifies the public address through each transport.
+new connections of their service user to the same source, including optional DoH (`install --dns doh`). By default
+Hysteria and Xray resolve website names through the host's resolver, the operator's (DNS mode `system`), so a DNS test
+shows the resolvers that operator uses. `install --dns local` is an option: Unbound from the distribution in its own unit on 127.0.0.1:5335, asking the
+root and authoritative servers itself from the pinned source, with DNSSEC validation, forwarding nothing; a DNS test then
+sees only the exit address. The choice is saved and kept by device changes and later installs. The upstream
+provider controls any NAT beyond the server. The app periodically verifies the public address through each transport.
 
 Hysteria listens on that same exit source only, and UDP 443 and the hop range on any address of the server reach it by
 DNAT. Bound, it answers from the exit source, and connection tracking turns each answer back into the address and port the

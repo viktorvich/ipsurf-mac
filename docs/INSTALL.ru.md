@@ -5,18 +5,15 @@
 Для IPSurf for Mac нужен Mac с Apple silicon и macOS 15 или новее. Возьмите ключ доступа к уже настроенному серверу
 или установите серверную часть на свой VPS из приложения.
 
-## Сборка и проверка
+## Установщик
 
-Возьмите архив исходников из [GitHub Releases](https://github.com/viktorvich/ipsurf-mac/releases). По инструкции
-[сборки из исходников](../README.ru.md#сборка-из-исходников) соберите, подпишите и нотарифицируйте свой пакет. Там же
-описаны режимы кодеков. В готовой папке с пакетом выполните проверки:
+[Скачайте подписанный пакет](https://ipsurf.org/download/ipsurf-mac-0.2.24.pkg) и сверьте контрольную сумму. Сборка из [исходного кода](../README.ru.md#сборка-из-исходников) нужна только для собственной версии.
 
 ```sh
-shasum -a 256 IPSurf.pkg
-spctl --assess --verbose=2 --type install IPSurf.pkg
+cd ~/Downloads
+echo "8ac845174d885c4e1025ebbb97baac76324f1166ba348459b75bbf8213dcf78d  ipsurf-mac-0.2.24.pkg" | shasum -a 256 -c -
+spctl --assess --verbose=2 --type install ipsurf-mac-0.2.24.pkg
 ```
-
-Запишите SHA-256 своего пакета. Gatekeeper должен показать `accepted` и `source=Notarized Developer ID`.
 
 ## Первый запуск
 

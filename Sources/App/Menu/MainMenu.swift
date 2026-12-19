@@ -111,6 +111,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         return menu("IPSurf for Mac", [
             action(L("menu.about"), #selector(about)),
+            action(L("menu.update"), #selector(update)),
             .separator(),
             action(L("menu.servers"), #selector(servers), ",", [.command, .option]),
             command(L("menu.settings"), "IDC_OPTIONS", ","),
@@ -251,6 +252,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
     }
 
     @objc private func servers() { browser.showServers() }
+    @objc private func update() { browser.showUpdate() }
     @objc private func leakTest() { browser.openLeakTest() }
     @objc private func connectionLog() { browser.showLog() }
     @objc private func uninstall() { browser.uninstallFilter() }

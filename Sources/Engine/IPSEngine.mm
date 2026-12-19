@@ -552,7 +552,7 @@ class EngineApp final : public CefApp, public CefBrowserProcessHandler {
         [_delegate engineDidFailWithMessage:failure];
         return;
     }
-    ServePages(_settings.resourcesDirectory.UTF8String, _settings.startPage);
+    ServePages(_settings.resourcesDirectory.UTF8String, _settings.startPage, _settings.leakTestFacts);
     [self applyRoute];
     CefRefPtr<CefValue> startup = CefRequestContext::GetGlobalContext()->GetPreference("session.restore_on_startup");
     if (startup && startup->GetInt() == 1) {

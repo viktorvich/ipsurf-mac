@@ -50,7 +50,10 @@ grep -qF "\"$CEF_VERSION\"" Vendor/cef/include/cef_version.h || { echo "Vendor/c
 wanted=$LIBXRAY_BUILD
 if [ "$(cat Vendor/LibXray-version.txt 2>/dev/null || true)" != "$wanted" ]; then
     if [ -n "${LIBXRAY_DIR:-}" ]; then
-        [ "$(cat "$LIBXRAY_DIR/LibXray-version.txt")" = "$wanted" ] || { echo "LIBXRAY_DIR holds another build than «$wanted»: build it again (tools/build-libxray.sh <dir>)" >&2; exit 1; }
+        # A kept build of another core or Kit is built again in its place (the folder is a cache).
+        if [ "$(cat "$LIBXRAY_DIR/LibXray-version.txt" 2>/dev/null || true)" != "$wanted" ]; then
+            PATH="$HOME/.cache/go-sdk/$LIBXRAY_GO/bin:$PATH" tools/build-libxray.sh "$LIBXRAY_DIR"
+        fi
         rm -rf Vendor/LibXray.xcframework
         ditto "$LIBXRAY_DIR/LibXray.xcframework" Vendor/LibXray.xcframework
         cp "$LIBXRAY_DIR/LibXray-licenses.txt" "$LIBXRAY_DIR/LibXray-version.txt" Vendor/

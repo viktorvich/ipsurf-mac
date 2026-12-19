@@ -25,6 +25,10 @@ typedef NS_ENUM(NSInteger, IPSRouteState) {
 @property(nonatomic, copy) NSString *resourcesDirectory;
 /// The new-tab page (ipsurf://start/), made each time it opens. Called off the main thread.
 @property(nonatomic, copy, nullable) NSData *_Nullable (^startPage)(void);
+/// The leak test's facts as they are now (the query its page compares with), read each time the page loads: a
+/// restored or reloaded test compares with the profile's present server, never with the one it was opened under.
+/// Called off the main thread.
+@property(nonatomic, copy, nullable) NSString *_Nullable (^leakTestFacts)(void);
 @end
 
 @protocol IPSEngineDelegate <NSObject>

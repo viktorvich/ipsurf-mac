@@ -52,6 +52,11 @@ final class GateBridge {
     private(set) var askedAt: Date?
     /// A door was chosen for it (for CONNECT the browser was told «connected»).
     private(set) var admittedThrough = false
+    /// When the browser or the site last sent bytes through this connection (system uptime).
+    private(set) var activeAt = ProcessInfo.processInfo.systemUptime
+    private var spoke = false
+    /// The browser has spoken and no door has answered yet.
+    var choosing: Bool { !stopped && admittedThrough && committed == nil && spoke }
     /// The profile whose page opened this connection (nil for the witness).
     private(set) var profile: UUID?
 
@@ -403,6 +408,8 @@ final class GateBridge {
         client.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, done, error in
             guard let self, !self.stopped else { return }
             if let data, !data.isEmpty {
+                self.spoke = true
+                self.activeAt = ProcessInfo.processInfo.systemUptime
                 if let committed = self.committed {
                     if self.askedAt == nil { self.askedAt = Date() }
                     committed.connection.send(
@@ -483,6 +490,7 @@ final class GateBridge {
             guard let self, !self.stopped else { return }
             if let data, !data.isEmpty {
                 self.heardAt = Date()
+                self.activeAt = ProcessInfo.processInfo.systemUptime
                 self.askedAt = nil
                 if !self.isWitness, let port = self.committedPort { self.gate?.siteAnswered(on: port) }
                 self.deliver(data) { [weak self] ok in
@@ -515,16 +523,24 @@ final class GateBridge {
         client.send(content: Data(reply.utf8), completion: .contentProcessed { [weak self] _ in self?.stop() })
     }
 
-    /// Called on the gate queue. End streams already using a revoked port, without replaying
-    /// any request that may have reached its destination.
+    /// Called on the gate queue. A stream committed to a revoked door ends. Before the site answered, only
+    /// the tries through revoked doors end: a try through a door that stays goes on, and with none left the
+    /// connection moves to a staying door when that is safe, never replaying a request that may have reached
+    /// its destination (regression test, IPSurf Android 0.3.7).
     func revokeDoors(_ ports: Set<Int>) {
         guard admittedThrough else { return }
         candidates.removeAll { ports.contains($0.port) }
-        if attempts.contains(where: { ports.contains($0.upstream.port) })
-            || (attempts.isEmpty && candidates.isEmpty)
-        {
-            stop()
+        if let committed {
+            if ports.contains(committed.upstream.port) { stop() }
+            return
         }
+        for attempt in attempts where ports.contains(attempt.upstream.port) {
+            attempts.removeAll { $0 === attempt }
+            attempt.connection.cancel()
+            if attempt.sent > 0, !LocalGate.isReplaySafe(pending) { replayable = false }
+        }
+        guard attempts.isEmpty else { return }
+        if candidates.isEmpty || !replayable { stop() } else { tryNextDoor() }
     }
 
     func stop() {

@@ -44,6 +44,22 @@ final class LeakTestVerdictTests: XCTestCase {
         XCTAssertEqual(v["incomplete"] as? Bool, false)
     }
 
+    /// «Напрямую»: the Mac's own addresses are what websites should see there, not something left unmeasured;
+    /// the walls are still judged (a WebRTC address of this Mac stays a leak).
+    func testDirectTellsTheMacsOwnAddressAndStillJudgesTheWalls() throws {
+        var results = measured()
+        results["address4"] = "198.51.100.7"
+        results["address64"] = "2001:db8::7"
+        let v = try verdict(results, ["exit": "", "direct": "1", "profile": "p", "zone": "Europe/Helsinki"])
+        XCTAssertEqual(v["failed"] as? Bool, false)
+        XCTAssertEqual(v["incomplete"] as? Bool, false)
+        results["candidates"] = ["main: candidate:1 1 udp 2122260223 198.51.100.7 50000 typ srflx raddr 0.0.0.0 rport 0"]
+        XCTAssertEqual(try verdict(results, ["direct": "1", "profile": "p", "zone": "Europe/Helsinki"])["failed"] as? Bool, true)
+        results["candidates"] = [String]()
+        XCTAssertEqual(try verdict(results, ["profile": "p", "zone": "Europe/Helsinki"])["ipv6State"] as? String, "bad",
+                       "a server profile still treats a second address as a way around the server")
+    }
+
     /// The review of 0.2.1 (04.12.2026) got «no leak found» from exactly these results.
     func testSilenceErrorsAndTimeoutsAreNotMeasuredNotGreen() throws {
         var results = measured(["zone": "UTC", "offset": 0, "noon": 12])
