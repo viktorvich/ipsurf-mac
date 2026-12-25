@@ -19,6 +19,25 @@ final class ProfileLibraryTests: XCTestCase {
             + "&pbk=Q0J6GSASPrbVeF_HGpCjqmkihL7Tim3aFjOtML1zMSY&sid=01&type=tcp#REALITY"
     }
 
+    func testMissingServerKeepsTheBindingAndNeverBecomesDirect() throws {
+        var library = ProfileStore.Library()
+        let missing = UUID(), protectedID = UUID(), directID = UUID()
+        library.profiles = [
+            .init(id: protectedID, name: "Protected", server: missing, created: Date()),
+            .init(id: directID, name: "Direct", server: nil, created: Date()),
+        ]
+        let vault = MemoryVault()
+        let original = try JSONEncoder().encode(library)
+        vault.data = original
+        let store = ProfileStore(vault: vault)
+        let selected = try XCTUnwrap(store.profile(protectedID))
+        XCTAssertEqual(store.direct?.id, directID)
+        XCTAssertEqual(vault.data, original)
+        XCTAssertFalse(selected.isDirect)
+        XCTAssertEqual(selected.serverID, missing)
+        XCTAssertTrue(selected.links.isEmpty)
+    }
+
     func testVersion1ProfilesMoveTheirServerOutOnceUnderTheSameIds() throws {
         var a = ServerProfile(name: "Example", links: [hop], exitIPv4: "203.0.113.10", origin: .installed)
         a.management = .init(host: "203.0.113.10", port: 22, user: "root", hostKey: "ssh-ed25519 AAA", privateKeyPEM: "k", device: "mac-1")
@@ -183,5 +202,67 @@ final class ProfileLibraryTests: XCTestCase {
         XCTAssertEqual(read.kind, "ECDSA P-256")
         XCTAssertTrue(read.fingerprint.hasPrefix("SHA256:"))
         XCTAssertThrowsError(try Kit.sshKey("not a key", passphrase: ""))
+    }
+
+    /// Real gateway and tunnel core. A lost binding must close even a previously working Direct path.
+    @MainActor
+    func testLostServerClosesDirectAndKeepsRetriesBlocked() async throws {
+        var library = ProfileStore.Library()
+        let missing = UUID(), protectedID = UUID(), directID = UUID()
+        library.profiles = [
+            .init(id: protectedID, name: "Protected", server: missing, created: Date()),
+            .init(id: directID, name: "Direct", server: nil, created: Date()),
+        ]
+        let vault = MemoryVault()
+        let original = try JSONEncoder().encode(library)
+        vault.data = original
+        let store = ProfileStore(vault: vault)
+        let suite = "IPSurf.RouteTests." + UUID().uuidString
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let controller = TunnelController(
+            store: store, region: Region(defaults: preferences), log: ConnectionLog(file: nil, heading: "Test"))
+        let ready = expectation(description: "Local gateway")
+        controller.boot(preferredPort: nil) { if case .success = $0 { ready.fulfill() } }
+        defer { controller.activate(nil) }
+        await fulfillment(of: [ready], timeout: 8)
+        let gate = controller.gate
+        gate.holdLimit = 0.1
+        let port = try XCTUnwrap(gate.port?.rawValue)
+        func checkBrowser(_ id: UUID, expecting code: Int) async throws {
+            let credential = gate.browserCredential(for: id)
+            let auth = LocalGate.basic(credential.user, credential.password)
+            let client = Client(port: port)
+            defer { client.close() }
+            // Only exercise admission. This loopback destination is also blocked by the direct core.
+            let request = "CONNECT 127.0.0.1:9 HTTP/1.1\r\nHost: 127.0.0.1:9\r\nProxy-Authorization: \(auth)\r\n\r\n"
+            client.send(Data(request.utf8))
+            let head = await client.receiveHead()
+            XCTAssertTrue(head.hasPrefix("HTTP/1.1 \(code) "))
+        }
+        func settle() async throws {
+            for _ in 0..<250 {
+                guard controller.status == .starting else { return }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+        }
+        for _ in 0..<2 {
+            controller.activate(directID)
+            try await settle()
+            XCTAssertEqual(controller.status, .direct)
+            XCTAssertTrue(controller.isOpen)
+            XCTAssertEqual(controller.gate.verifiedPorts().count, 1)
+            try await checkBrowser(directID, expecting: 200)
+            for _ in 0..<2 {
+                controller.activate(protectedID)
+                XCTAssertFalse(controller.isOpen)
+                try await settle()
+                XCTAssertEqual(controller.status, .failed(Notice("profiles.chooseServer")))
+                try await checkBrowser(protectedID, expecting: 503)
+                XCTAssertNil(XrayEngine.current)
+                XCTAssertTrue(controller.gate.verifiedPorts().isEmpty)
+                XCTAssertFalse(controller.isOpen)
+            }
+        }
     }
 }

@@ -7,12 +7,12 @@ their server, ask for a device access key. You can also install the server part 
 
 ## Download and verify
 
-[Download the signed package](https://ipsurf.org/download/ipsurf-mac-0.2.24.pkg) and check it before installation. If you want to make your own package, see [Build from source](../README.md#build-from-source).
+[Download the signed package](https://ipsurf.org/download/ipsurf-mac-0.2.25.pkg) and check it before installation. If you want to make your own package, see [Build from source](../README.md#build-from-source).
 
 ```sh
 cd ~/Downloads
-echo "8ac845174d885c4e1025ebbb97baac76324f1166ba348459b75bbf8213dcf78d  ipsurf-mac-0.2.24.pkg" | shasum -a 256 -c -
-spctl --assess --verbose=2 --type install ipsurf-mac-0.2.24.pkg
+echo "493fe54efcd9afafaa1160cdbcdad7fae6a98621274efe35a4e01dc899f10934  ipsurf-mac-0.2.25.pkg" | shasum -a 256 -c -
+spctl --assess --verbose=2 --type install ipsurf-mac-0.2.25.pkg
 ```
 
 ## First launch

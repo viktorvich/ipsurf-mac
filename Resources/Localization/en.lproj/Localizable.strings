@@ -35,6 +35,7 @@
 "service.unreachable" = "IPSurf's route service does not answer.";
 "request.invalid" = "IPSurf's parts do not understand each other. Install the app again.";
 "error.other" = "Something went wrong.";
+"profiles.chooseServer" = "This profile has no usable server. Choose a server to open sites.";
 "profiles.missing" = "This server has been removed.";
 "core.error" = "The connection core could not start.";
 "core.stuck" = "The connection did not restart after the network change. Choose «Check the route again».";

@@ -2,6 +2,10 @@
 
 [Русский](CHANGELOG.ru.md)
 
+## 0.2.25 · build 48
+
+- If a profile loses its saved server, sites stay blocked until you choose a server. Direct remains available in its own profile.
+
 ## 0.2.24 · build 47
 
 The leak test now uses the server and time zone of the active profile at page load. Restoring a tab after a server change no longer compares with the previous server. The signed package uses the H.264 and AAC codec build.

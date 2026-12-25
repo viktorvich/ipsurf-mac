@@ -1,4 +1,4 @@
-# IPSurf 0.2.24 · Privacy / Конфиденциальность
+# IPSurf 0.2.25 · Privacy / Конфиденциальность
 
 ## English
 

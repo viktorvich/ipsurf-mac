@@ -2,11 +2,11 @@
 
 # IPSurf for Mac
 
-[Русский](README.ru.md) · [ipsurf.org](https://ipsurf.org/en/) · [iPhone](https://github.com/viktorvich/ip-browser) · [Android](https://github.com/viktorvich/ipsurf-android) · [v0.2.24](https://github.com/viktorvich/ipsurf-mac/releases/tag/v0.2.24)
+[Русский](README.ru.md) · [ipsurf.org](https://ipsurf.org/en/) · [iPhone](https://github.com/viktorvich/ip-browser) · [Android](https://github.com/viktorvich/ipsurf-android) · [v0.2.25](https://github.com/viktorvich/ipsurf-mac/releases/tag/v0.2.25)
 
 A Chromium browser for Apple silicon Macs running macOS 15 or later. Each window shows the active profile’s exit address. A macOS network filter constrains connections from browser processes.
 
-[Download the signed 0.2.24 installer (build 47)](https://ipsurf.org/download/ipsurf-mac-0.2.24.pkg) · [Install and remove](docs/INSTALL.md) · [Changelog](CHANGELOG.md)
+[Download the signed 0.2.25 installer (build 48)](https://ipsurf.org/download/ipsurf-mac-0.2.25.pkg) · [Install and remove](docs/INSTALL.md) · [Changelog](CHANGELOG.md)
 
 The package includes Chromium with H.264 and AAC support. When tabs reopen, the leak test now checks the current profile’s server address and time zone.
 
@@ -18,8 +18,8 @@ The package includes Chromium with H.264 and AAC support. When tabs reopen, the 
 
 ```sh
 cd ~/Downloads
-echo "8ac845174d885c4e1025ebbb97baac76324f1166ba348459b75bbf8213dcf78d  ipsurf-mac-0.2.24.pkg" | shasum -a 256 -c -
-spctl --assess --verbose=2 --type install ipsurf-mac-0.2.24.pkg
+echo "493fe54efcd9afafaa1160cdbcdad7fae6a98621274efe35a4e01dc899f10934  ipsurf-mac-0.2.25.pkg" | shasum -a 256 -c -
+spctl --assess --verbose=2 --type install ipsurf-mac-0.2.25.pkg
 ```
 
 ## Profiles and servers

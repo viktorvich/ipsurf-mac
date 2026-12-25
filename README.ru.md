@@ -2,11 +2,11 @@
 
 # IPSurf для Mac
 
-[English](README.md) · [ipsurf.org](https://ipsurf.org/) · [iPhone](https://github.com/viktorvich/ip-browser) · [Android](https://github.com/viktorvich/ipsurf-android) · [v0.2.24](https://github.com/viktorvich/ipsurf-mac/releases/tag/v0.2.24)
+[English](README.md) · [ipsurf.org](https://ipsurf.org/) · [iPhone](https://github.com/viktorvich/ip-browser) · [Android](https://github.com/viktorvich/ipsurf-android) · [v0.2.25](https://github.com/viktorvich/ipsurf-mac/releases/tag/v0.2.25)
 
 Браузер на Chromium для Mac с Apple silicon и macOS 15 или новее. В окне виден адрес выхода активного профиля. Сетевой фильтр macOS ограничивает соединения процессов браузера.
 
-[Скачать подписанный установщик 0.2.24 (47)](https://ipsurf.org/download/ipsurf-mac-0.2.24.pkg) · [Установка и удаление](docs/INSTALL.ru.md) · [История версий](CHANGELOG.ru.md)
+[Скачать подписанный установщик 0.2.25 (48)](https://ipsurf.org/download/ipsurf-mac-0.2.25.pkg) · [Установка и удаление](docs/INSTALL.ru.md) · [История версий](CHANGELOG.ru.md)
 
 Пакет включает Chromium с поддержкой H.264 и AAC. При восстановлении вкладок проверка утечек теперь сравнивает адрес и пояс с текущим сервером профиля.
 
@@ -18,8 +18,8 @@
 
 ```sh
 cd ~/Downloads
-echo "8ac845174d885c4e1025ebbb97baac76324f1166ba348459b75bbf8213dcf78d  ipsurf-mac-0.2.24.pkg" | shasum -a 256 -c -
-spctl --assess --verbose=2 --type install ipsurf-mac-0.2.24.pkg
+echo "493fe54efcd9afafaa1160cdbcdad7fae6a98621274efe35a4e01dc899f10934  ipsurf-mac-0.2.25.pkg" | shasum -a 256 -c -
+spctl --assess --verbose=2 --type install ipsurf-mac-0.2.25.pkg
 ```
 
 ## Профиль и сервер

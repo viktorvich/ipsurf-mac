@@ -182,13 +182,14 @@ enum XrayEngine {
         guard parsed.count == links.count else { throw Notice("key.invalid") }
     }
 
-    /// `links` empty: «Напрямую».
-    static func start(links: [String], completion: @escaping (Result<Running, Error>) -> Void) {
+    /// Empty server links are a configuration failure. Only the Direct profile opts in.
+    static func start(links: [String], direct: Bool = false, completion: @escaping (Result<Running, Error>) -> Void) {
         queue.async {
             do {
                 _ = try? invoke("stopXray")
                 current = nil
-                if links.isEmpty {
+                guard direct == links.isEmpty else { throw Notice("profiles.chooseServer") }
+                if direct {
                     guard
                         let port = ((try invoke("getFreePorts", ["count": 1]) as? [String: Any])?["ports"] as? [Int])?
                             .first

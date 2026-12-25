@@ -7,12 +7,12 @@
 
 ## Установщик
 
-[Скачайте подписанный пакет](https://ipsurf.org/download/ipsurf-mac-0.2.24.pkg) и сверьте контрольную сумму. Сборка из [исходного кода](../README.ru.md#сборка-из-исходников) нужна только для собственной версии.
+[Скачайте подписанный пакет](https://ipsurf.org/download/ipsurf-mac-0.2.25.pkg) и сверьте контрольную сумму. Сборка из [исходного кода](../README.ru.md#сборка-из-исходников) нужна только для собственной версии.
 
 ```sh
 cd ~/Downloads
-echo "8ac845174d885c4e1025ebbb97baac76324f1166ba348459b75bbf8213dcf78d  ipsurf-mac-0.2.24.pkg" | shasum -a 256 -c -
-spctl --assess --verbose=2 --type install ipsurf-mac-0.2.24.pkg
+echo "493fe54efcd9afafaa1160cdbcdad7fae6a98621274efe35a4e01dc899f10934  ipsurf-mac-0.2.25.pkg" | shasum -a 256 -c -
+spctl --assess --verbose=2 --type install ipsurf-mac-0.2.25.pkg
 ```
 
 ## Первый запуск
